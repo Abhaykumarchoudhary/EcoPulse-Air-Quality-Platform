@@ -29,7 +29,7 @@ def render_carbon_page():
     if "carbon_sector" not in st.session_state:
         st.session_state["carbon_sector"] = "Power"
     if "carbon_years" not in st.session_state:
-        st.session_state["carbon_years"] = (2015, 2024)
+        st.session_state["carbon_years"] = (2021, 2025)
     if "carbon_models" not in st.session_state:
         st.session_state["carbon_models"] = ["Prophet", "XGBoost", "Naive"]
     if "coal_reduction_pct" not in st.session_state:
@@ -50,11 +50,12 @@ def render_carbon_page():
         st.session_state["carbon_sector"] = sel_sec
         
     with f_col2:
-        st.markdown("<div style='font-size:11px; font-weight:700; color:#64748b; margin-bottom:2px;'>Years 2015 — 2024</div>", unsafe_allow_html=True)
+        yr_start, yr_end = st.session_state["carbon_years"]
+        st.markdown(f"<div style='font-size:11px; font-weight:700; color:#64748b; margin-bottom:2px;'>Years {yr_start} — {yr_end}</div>", unsafe_allow_html=True)
         years_range = st.slider(
             "Years Range",
             min_value=2015,
-            max_value=2024,
+            max_value=2026,
             value=st.session_state["carbon_years"],
             label_visibility="collapsed",
             key="slider_carbon_years"
@@ -90,7 +91,7 @@ def render_carbon_page():
         </div>
         """, unsafe_allow_html=True)
         
-        active_sector_data = get_sector_emissions(st.session_state["carbon_sector"])
+        active_sector_data = get_sector_emissions(st.session_state["carbon_sector"], st.session_state["carbon_years"])
         fig_rank = render_carbon_sector_ranking(active_sector_data, selected_sector=st.session_state["carbon_sector"])
         st.plotly_chart(fig_rank, use_container_width=True, config={"displayModeBar": False})
         
@@ -163,14 +164,27 @@ def render_carbon_page():
         """, unsafe_allow_html=True)
 
     # Bottom Metrics Bar (Wireframe 3 Bottom)
+    import pandas as pd
     sec_metrics = forecast_dict["metrics"]
-    st.markdown(f"""
-    <div class="content-box-card" style="padding: 10px 18px; margin-top: 10px; display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; color: #475569;">
-        <div>
+    carbon_csv = pd.DataFrame([
+        {"sector": s["sector"], "emissions_mt_co2e": s["emissions_mt"], "share_pct": s["pct"]}
+        for s in active_sector_data
+    ]).to_csv(index=False).encode("utf-8")
+
+    c_met, c_csv = st.columns([84, 16])
+    with c_met:
+        st.markdown(f"""
+        <div class="content-box-card" style="padding: 10px 18px; margin-top: 10px; font-size: 12.5px; color: #475569;">
             <strong>Metrics</strong> · Sector: <strong>{sec_metrics['sector']}</strong> · RMSE: <strong>{sec_metrics['rmse']}</strong> · MAE: <strong>{sec_metrics['mae']}</strong> · Best model: <strong style="color:#0f766e;">{sec_metrics['best_model']}</strong>
         </div>
-        <div>
-            <span class="pill-btn-small">CSV</span>
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+        """, unsafe_allow_html=True)
+    with c_csv:
+        st.markdown("<div style='margin-top: 10px;'></div>", unsafe_allow_html=True)
+        st.download_button(
+            label="📥 CSV",
+            data=carbon_csv,
+            file_name=f"ecopulse_carbon_{st.session_state['carbon_sector'].lower()}.csv",
+            mime="text/csv",
+            use_container_width=True,
+            key="btn_dl_carbon_csv"
+        )

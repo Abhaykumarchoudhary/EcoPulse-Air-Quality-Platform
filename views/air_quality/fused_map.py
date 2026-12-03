@@ -13,30 +13,25 @@ from data.live_api import (
     fetch_live_station_readings,
     fetch_live_satellite_fires,
     fetch_delhi_traffic_congestion,
-    generate_live_grid
+    generate_live_grid,
+    build_map_prediction_frames
 )
 from config import AVAILABLE_DATES
 
 def render_fused_map_view():
-    is_live = (st.session_state.get("data_mode", "Live") == "Live")
     fires = fetch_live_satellite_fires()
     traffic = fetch_delhi_traffic_congestion()
-    
-    if is_live:
-        aq = fetch_live_delhi_air_quality()
-        weather = fetch_live_delhi_weather()
-        stations = fetch_live_station_readings()
-        active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
-        
-        # Sort stations by pm25 descending for top polluted list
-        sorted_st = sorted(stations, key=lambda s: s["pm25"], reverse=True)
-        top_stations = sorted_st[:6]
-    else:
-        active_grid = DEFAULT_GRID
-        weather = {"wind_speed": 5.4, "wind_direction": 290}
-        stations = fetch_live_station_readings()
-        sorted_st = sorted(stations, key=lambda s: s["pm25"], reverse=True)
-        top_stations = sorted_st[:6]
+
+    # Always keep ground stations, air quality & weather synced with Live APIs
+    # so the interactive map cursor smoothly predicts future PM2.5 (+1h to +72h).
+    aq = fetch_live_delhi_air_quality()
+    weather = fetch_live_delhi_weather()
+    stations = fetch_live_station_readings(force_live_api=True)
+    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
+    prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
+
+    sorted_st = sorted(stations, key=lambda s: s["pm25"], reverse=True)
+    top_stations = sorted_st[:6]
     
     # Build real CSV export data from 1,024 active grid cells
     import pandas as pd
@@ -115,7 +110,10 @@ def render_fused_map_view():
         c_st = st.checkbox("Numeric Station Pins", value=st.session_state["show_stations"], key="chk_stations")
         c_an = st.checkbox("Anomaly Hotspot Flags", value=st.session_state["show_anomalies"], key="chk_anomalies")
         c_wind = st.checkbox("Wind Flow Streamlines", value=st.session_state["show_wind"], key="chk_wind")
-        c_fires = st.checkbox(f"🔥 Active Satellite Fires ({len(fires)})", value=st.session_state["show_fires"], key="chk_fires")
+        fire_label = f"🔥 Active Satellite Fires ({len(fires)} Live FIRMS)"
+        if fires and fires[0].get("source", "").endswith("(Reference)"):
+            fire_label = f"🔥 Reference Fires ({len(fires)} Offline Fallback)"
+        c_fires = st.checkbox(fire_label, value=st.session_state["show_fires"], key="chk_fires")
         st.session_state["show_stations"] = c_st
         st.session_state["show_anomalies"] = c_an
         st.session_state["show_wind"] = c_wind
@@ -252,56 +250,32 @@ def render_fused_map_view():
             opacity=st.session_state["map_opacity"] / 100.0,
             basemap_theme=active_basemap_code,
             selected_station_name=st.session_state["selected_station"],
-            height=540,
+            height=560,
             is_overview=False,
             stations=stations,
             wind_data=weather,
             show_wind=st.session_state["show_wind"],
             fire_hotspots=fires,
-            show_fires=st.session_state["show_fires"]
+            show_fires=st.session_state["show_fires"],
+            prediction_frames=prediction_frames
         )
 
-    # Bottom Bar: Timeline Player (Wireframe 2a Bottom)
-    st.markdown("""
-    <div class="content-box-card" style="padding: 12px 20px; margin-top: 14px; margin-bottom: 10px;">
-    </div>
-    """, unsafe_allow_html=True)
-    
-    t_play, t_slider, t_date, t_speed, t_dl = st.columns([6, 52, 14, 10, 18])
-    
-    with t_play:
-        play_label = "⏸" if st.session_state["timeline_playing"] else "▶"
-        if st.button(play_label, key="btn_play_timeline", help="Play/Pause timeline animation"):
-            st.session_state["timeline_playing"] = not st.session_state["timeline_playing"]
-            st.rerun()
-            
-    with t_slider:
-        selected_idx = st.slider(
-            "Timeline Scrubber",
-            min_value=0,
-            max_value=len(AVAILABLE_DATES) - 1,
-            value=st.session_state["timeline_date_idx"],
-            label_visibility="collapsed",
-            key="timeline_scrubber"
+    # Bottom Bar: CSV Export Action
+    c_info, c_exp = st.columns([80, 20])
+    with c_info:
+        st.markdown(
+            f'<div style="font-size:12px; color:#64748b; padding: 8px 4px;">'
+            f'Showing <strong>{len(stations)} Live CPCB Stations</strong> · Move the time-prediction cursor directly below the map to scrub from Live Now up to +72h.'
+            f'</div>',
+            unsafe_allow_html=True
         )
-        st.session_state["timeline_date_idx"] = selected_idx
-        
-    with t_date:
-        st.markdown(f"""
-        <div style="background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:6px 10px; font-size:12px; font-weight:600; text-align:center; color:#0f172a;">
-            {cur_date_str}
-        </div>
-        """, unsafe_allow_html=True)
-        
-    with t_speed:
-        st.selectbox("Speed", ["1x", "0.5x", "2x"], index=0, label_visibility="collapsed", key="sel_speed")
-        
-    with t_dl:
+    with c_exp:
         st.download_button(
             label="📥 Export CSV",
             data=export_csv_bytes,
             file_name=f"ecopulse_delhi_1km_grid_{cur_date_slug}.csv",
             mime="text/csv",
             key="btn_dl_csv_timeline",
+            use_container_width=True,
             help="Download all 1,024 1 km cells as CSV"
         )

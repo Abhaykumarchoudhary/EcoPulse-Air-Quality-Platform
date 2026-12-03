@@ -81,7 +81,7 @@ def render_sidebar():
             st.markdown("""
             <div class="sidebar-live-card">
                 <div class="title"><span class="pulse-dot-green"></span> Live Stream Active</div>
-                <div class="meta">Connected to Open-Meteo CAMS, ERA5 &amp; 12 Ground Stations.</div>
+                <div class="meta">Connected to Open-Meteo CAMS, ERA5 &amp; Live CPCB Ground Stations.</div>
             </div>
             """, unsafe_allow_html=True)
             

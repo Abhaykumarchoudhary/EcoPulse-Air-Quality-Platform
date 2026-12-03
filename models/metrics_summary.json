@@ -2,66 +2,102 @@
   "model_comparison": [
     {
       "name": "Weather-only",
-      "r2": 0.4,
-      "rmse": 87.2,
-      "mae": 62.0,
+      "r2": 0.11,
+      "rmse": 68.9,
+      "mae": 51.6,
       "is_best": false
     },
     {
       "name": "AOD-only linear",
-      "r2": 0.73,
-      "rmse": 58.3,
-      "mae": 39.6,
+      "r2": 0.64,
+      "rmse": 43.6,
+      "mae": 26.0,
       "is_best": false
     },
     {
-      "name": "RF/XGBoost fusion",
-      "r2": 0.98,
-      "rmse": 14.6,
-      "mae": 7.7,
+      "name": "Random Forest",
+      "r2": 0.97,
+      "rmse": 11.8,
+      "mae": 6.2,
       "is_best": true
+    },
+    {
+      "name": "XGBoost",
+      "r2": 0.97,
+      "rmse": 12.1,
+      "mae": 6.6,
+      "is_best": false
     }
   ],
+  "best_model": "Random Forest",
   "loso_errors": [
     {
       "station": "Anand Vihar",
-      "mae": 8.7,
-      "is_worst": false,
-      "color": "#0f766e"
-    },
-    {
-      "station": "Jahangirpuri",
-      "mae": 9.6,
+      "mae": 12.4,
+      "r2": 0.877,
       "is_worst": true,
       "color": "#f59e0b"
     },
     {
-      "station": "Wazirpur",
-      "mae": 24.1,
-      "is_worst": false,
-      "color": "#0f766e"
-    },
-    {
-      "station": "Rohini",
-      "mae": 22.5,
-      "is_worst": false,
-      "color": "#0f766e"
-    },
-    {
-      "station": "Punjabi Bagh",
-      "mae": 21.0,
-      "is_worst": false,
-      "color": "#0f766e"
-    },
-    {
-      "station": "Dwarka Sec 8",
-      "mae": 19.8,
+      "station": "Jahangirpuri",
+      "mae": 7.3,
+      "r2": 0.983,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "ITO",
-      "mae": 18.2,
+      "mae": 6.8,
+      "r2": 0.979,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Wazirpur",
+      "mae": 7.4,
+      "r2": 0.98,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Rohini",
+      "mae": 7.2,
+      "r2": 0.977,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Dwarka Sec 8",
+      "mae": 6.3,
+      "r2": 0.985,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Punjabi Bagh",
+      "mae": 7.2,
+      "r2": 0.982,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "R K Puram",
+      "mae": 7.0,
+      "r2": 0.983,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Okhla Phase 2",
+      "mae": 6.5,
+      "r2": 0.987,
+      "is_worst": false,
+      "color": "#0f766e"
+    },
+    {
+      "station": "Bawana",
+      "mae": 7.3,
+      "r2": 0.979,
       "is_worst": false,
       "color": "#0f766e"
     }
@@ -69,36 +105,54 @@
   "shap_importance": [
     {
       "feature": "AOD",
-      "importance": 0.77,
+      "importance": 56.991,
       "color": "#0f766e",
-      "description": "AOD (Satellite Aerosol Optical Depth)"
+      "description": "aod"
     },
     {
       "feature": "BLH",
-      "importance": 0.16,
+      "importance": 22.802,
       "color": "#64748b",
-      "description": "BLH (Boundary-layer mixing height)"
-    },
-    {
-      "feature": "Solar_radiation",
-      "importance": 0.03,
-      "color": "#64748b",
-      "description": "Solar Radiation"
-    },
-    {
-      "feature": "Temperature",
-      "importance": 0.02,
-      "color": "#64748b",
-      "description": "Temperature (Inversion gradient)"
+      "description": "blh"
     },
     {
       "feature": "Humidity",
-      "importance": 0.0,
+      "importance": 2.605,
       "color": "#64748b",
-      "description": "RH (Relative humidity / Hygroscopic growth)"
+      "description": "humidity"
+    },
+    {
+      "feature": "Solar Radiation",
+      "importance": 0.744,
+      "color": "#64748b",
+      "description": "solar_radiation"
+    },
+    {
+      "feature": "Month (cos)",
+      "importance": 0.24,
+      "color": "#64748b",
+      "description": "cos_month"
+    },
+    {
+      "feature": "Month (sin)",
+      "importance": 0.177,
+      "color": "#64748b",
+      "description": "sin_month"
     }
   ],
-  "n_samples": 16480,
+  "uncertainty": {
+    "coverage_90": 0.903,
+    "raw_coverage_90": 0.651,
+    "conformal_q_adj": 5.51,
+    "avg_width": 27.0,
+    "method": "Conformalized Quantile Forest (CQR \u00b15.5 \u00b5g/m\u00b3 adj)"
+  },
+  "n_samples": 1094930,
+  "n_stations": 51,
+  "n_train": 797975,
+  "n_test": 296955,
+  "train_period": "2023-2025",
+  "test_period": "2026 (unseen full year)",
   "feature_names": [
     "aod",
     "blh",
@@ -134,6 +188,75 @@
     "longitude",
     "is_winter"
   ],
-  "residual_mean": -0.51,
-  "residual_std": 14.64
+  "residual_mean": -0.69,
+  "residual_std": 11.79,
+  "forecast": {
+    "horizons": {
+      "+1h": {
+        "r2": 0.91,
+        "rmse": 21.8,
+        "mae": 12.5,
+        "avg_uncertainty": 4.6,
+        "n_test": 290989
+      },
+      "+3h": {
+        "r2": 0.776,
+        "rmse": 34.3,
+        "mae": 21.1,
+        "avg_uncertainty": 10.2,
+        "n_test": 281722
+      },
+      "+6h": {
+        "r2": 0.679,
+        "rmse": 41.1,
+        "mae": 26.2,
+        "avg_uncertainty": 14.9,
+        "n_test": 269993
+      },
+      "+12h": {
+        "r2": 0.628,
+        "rmse": 44.3,
+        "mae": 28.9,
+        "avg_uncertainty": 15.8,
+        "n_test": 250933
+      },
+      "+24h": {
+        "r2": 0.586,
+        "rmse": 46.8,
+        "mae": 30.8,
+        "avg_uncertainty": 21.1,
+        "n_test": 222541
+      }
+    },
+    "features": [
+      "pm25",
+      "pm25_lag_1h",
+      "pm25_lag_3h",
+      "pm25_lag_6h",
+      "pm25_lag_12h",
+      "pm25_lag_24h",
+      "pm25_roll_mean_3h",
+      "pm25_roll_mean_6h",
+      "pm25_roll_mean_24h",
+      "pm25_roll_std_6h",
+      "pm25_roll_std_24h",
+      "wind_speed",
+      "temperature",
+      "humidity",
+      "pressure",
+      "solar_radiation",
+      "blh",
+      "sin_hour",
+      "cos_hour",
+      "sin_month",
+      "cos_month",
+      "is_winter",
+      "latitude",
+      "longitude"
+    ],
+    "target_mode": "delta",
+    "method": "Random Forest residual-delta with strict time-aligned lags (t..t-24h) across 51 stations"
+  },
+  "shap_method": "TreeSHAP",
+  "validation_method": "Chronological (2023-2025 -> 2026 (unseen full year)) + 10-Station LOSO across 51 stations"
 }

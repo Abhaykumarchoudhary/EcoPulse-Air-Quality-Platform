@@ -31,9 +31,9 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
             "latitude": DELHI_CENTER[0],
             "longitude": DELHI_CENTER[1],
             "current": "temperature_2m,relative_humidity_2m,surface_pressure,wind_speed_10m,wind_direction_10m",
-            "hourly": "boundary_layer_height,temperature_2m,relative_humidity_2m,wind_speed_10m",
+            "hourly": "boundary_layer_height,temperature_2m,relative_humidity_2m,wind_speed_10m,wind_direction_10m",
             "timezone": "Asia/Kolkata",
-            "forecast_days": 2
+            "forecast_days": 3
         }
         r = requests.get(OPEN_METEO_WEATHER_URL, params=params, timeout=8)
         if r.status_code == 200:
@@ -41,9 +41,15 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
             curr = data.get("current", {})
             hourly = data.get("hourly", {})
             
-            # Extract current boundary layer height from hourly nearest hour
+            # Extract current boundary layer height from nearest current hour
+            times = hourly.get("time", [])
             blh_list = hourly.get("boundary_layer_height", [])
+            now_prefix = datetime.datetime.now().strftime("%Y-%m-%dT%H")
             current_blh = blh_list[0] if blh_list else 180.0
+            for idx, t_str in enumerate(times):
+                if t_str.startswith(now_prefix) and idx < len(blh_list) and blh_list[idx] is not None:
+                    current_blh = blh_list[idx]
+                    break
             
             return {
                 "success": True,
@@ -53,6 +59,7 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
                 "wind_direction": int(curr.get("wind_direction_10m", 280)),
                 "surface_pressure": round(float(curr.get("surface_pressure", 992.0)), 1),
                 "boundary_layer_height": round(float(current_blh), 1),
+                "hourly": hourly,
                 "timestamp": curr.get("time", datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")),
                 "source": "Open-Meteo ERA5/Forecast"
             }
@@ -68,6 +75,7 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
         "wind_direction": 290,
         "surface_pressure": 992.0,
         "boundary_layer_height": 185.0,
+        "hourly": {},
         "timestamp": datetime.datetime.now().strftime("%Y-%m-%dT%H:%M"),
         "source": "Offline Fallback"
     }
@@ -85,7 +93,7 @@ def fetch_live_delhi_air_quality() -> Dict[str, Any]:
             "hourly": "pm2_5,aerosol_optical_depth,nitrogen_dioxide,ozone",
             "timezone": "Asia/Kolkata",
             "past_days": 7,
-            "forecast_days": 3
+            "forecast_days": 4
         }
         r = requests.get(OPEN_METEO_AQ_URL, params=params, timeout=10)
         if r.status_code == 200:
@@ -302,19 +310,23 @@ def _fetch_waqi_bounds_stations(token: str) -> Optional[List[Dict[str, Any]]]:
     return None
 
 @st.cache_data(ttl=600, show_spinner=False)
-def fetch_live_station_readings(openaq_api_key: Optional[str] = None, waqi_token: Optional[str] = None) -> List[Dict[str, Any]]:
+def fetch_live_station_readings(
+    openaq_api_key: Optional[str] = None,
+    waqi_token: Optional[str] = None,
+    force_live_api: bool = False
+) -> List[Dict[str, Any]]:
     """
     Fetches real-time sensor readings for monitoring stations across Delhi-NCR.
     Priority order:
-    1. If in Live mode: Real-time official CPCB hardware telemetry via WAQI API token
-    2. In Benchmark mode (or fallback): Local user-supplied CSVs (DPCC raw files or cpcb_stations.csv)
-    3. Fallback: Open-Meteo satellite & meteorological reanalysis
+    1. Live API mode (or force_live_api=True): Real-time official CPCB hardware telemetry via WAQI API
+    2. Secondary Live API fallback: Open-Meteo multi-coordinate station telemetry
+    3. Benchmark mode (when force_live_api=False): Local CSVs if present, else Open-Meteo
     """
     load_env_credentials()
     data_mode = st.session_state.get("data_mode", "Live") if hasattr(st, "session_state") else "Live"
 
-    # 1. In Live Stream mode, query live CPCB hardware sensors via WAQI
-    if data_mode == "Live":
+    # 1. Always query live CPCB hardware sensors via WAQI in Live mode or when map requests live stations
+    if data_mode == "Live" or force_live_api:
         active_waqi_token = (
             waqi_token or 
             (st.session_state.get("waqi_token") if hasattr(st, "session_state") else None) or 
@@ -327,10 +339,11 @@ def fetch_live_station_readings(openaq_api_key: Optional[str] = None, waqi_token
             if waqi_stations:
                 return waqi_stations
 
-    # 2. In Benchmark mode (or offline fallback), load local raw CPCB CSV files
-    local_csv_data = _load_local_csv_stations()
-    if local_csv_data:
-        return local_csv_data
+    # 2. In Benchmark mode (when not forced to live APIs), load local raw CPCB CSV files
+    if not force_live_api:
+        local_csv_data = _load_local_csv_stations()
+        if local_csv_data:
+            return local_csv_data
 
     # 3. Fallback to Open-Meteo multi-coordinate telemetry
     try:
@@ -555,8 +568,8 @@ def fetch_live_satellite_fires(map_key: Optional[str] = None) -> List[Dict[str, 
                         })
                     except Exception:
                         continue
-                if fires:
-                    return fires
+                # Live API responded cleanly — return exact fires (even 0 when airshed is clear)
+                return fires
         except Exception:
             pass
 
@@ -672,4 +685,191 @@ def fetch_delhi_traffic_congestion(tomtom_key: Optional[str] = None) -> Dict[str
         "is_live_tomtom": is_live_tomtom,
         "timestamp": datetime.datetime.now().strftime("%H:%M IST")
     }
+
+
+def _lookup_hourly_value(hourly: Dict[str, Any], key: str, target_iso: str, default: float) -> float:
+    """Safely extracts the nearest hourly value matching target_iso (YYYY-MM-DDTHH:00)."""
+    times = hourly.get("time", []) if hourly else []
+    vals = hourly.get(key, []) if hourly else []
+    if not times or not vals:
+        return default
+    prefix = target_iso[:13]  # YYYY-MM-DDTHH
+    for idx, t in enumerate(times):
+        if t.startswith(prefix) and idx < len(vals) and vals[idx] is not None:
+            return float(vals[idx])
+    return default
+
+
+def build_map_prediction_frames(
+    base_grid: List[Dict[str, Any]],
+    stations: List[Dict[str, Any]],
+    aq: Optional[Dict[str, Any]] = None,
+    weather: Optional[Dict[str, Any]] = None,
+    horizons: tuple = (0, 1, 2, 3, 6, 9, 12, 18, 24, 36, 48, 60, 72),
+) -> List[Dict[str, Any]]:
+    """
+    Builds compact time-indexed spatial & station prediction frames (0h Live -> +72h Future)
+    by fusing:
+      1. Live WAQI/CPCB stations + current 1 km grid as h=0 baseline
+      2. Trained Random Forest hourly delta models (+1h..+24h)
+      3. Open-Meteo CAMS PM2.5/AOD & ERA5 future BLH/wind forecasts (+1h..+72h)
+    """
+    from data.forecast_data import predict_hourly_horizons
+
+    aq = aq or {}
+    weather = weather or {}
+    now = datetime.datetime.now()
+
+    live_pm = float(aq.get("pm2_5") or np.mean([s["pm25"] for s in stations]) or 115.0)
+    live_aod = float(aq.get("aod") or 0.48)
+    live_wind_spd = float(weather.get("wind_speed") or 5.4)
+    live_wind_dir = int(weather.get("wind_direction") or 290)
+    live_blh = float(weather.get("boundary_layer_height") or 185.0)
+    live_temp = float(weather.get("temperature") or 22.0)
+    live_rh = float(weather.get("humidity") or 62.0)
+
+    aq_hourly = aq.get("hourly", {})
+    w_hourly = weather.get("hourly", {})
+
+    # Precompute ML horizon anchors (+1h, +3h, +6h, +12h, +24h)
+    ml_map: Dict[int, Dict[str, Any]] = {}
+    try:
+        for item in predict_hourly_horizons(
+            hourly_aq=aq_hourly,
+            weather=weather,
+            current_pm25=live_pm,
+        ):
+            ml_map[int(item["hours"])] = item
+    except Exception:
+        pass
+
+    def _interp_ml(h: int) -> tuple:
+        if not ml_map:
+            return live_pm, 12.0 + 0.6 * h
+        keys = sorted(ml_map.keys())
+        if h <= keys[0]:
+            m = ml_map[keys[0]]
+            frac = h / max(keys[0], 1)
+            return live_pm + frac * (m["predicted"] - live_pm), 8.0 + frac * m["std"]
+        if h >= keys[-1]:
+            m = ml_map[keys[-1]]
+            return m["predicted"], m["std"] * (1.0 + 0.012 * (h - keys[-1]))
+        for i in range(len(keys) - 1):
+            k0, k1 = keys[i], keys[i + 1]
+            if k0 <= h <= k1:
+                w = (h - k0) / (k1 - k0)
+                p = (1 - w) * ml_map[k0]["predicted"] + w * ml_map[k1]["predicted"]
+                s = (1 - w) * ml_map[k0]["std"] + w * ml_map[k1]["std"]
+                return p, s
+        return live_pm, 15.0
+
+    # Grid geometry relative to Delhi center for wind-advection spatial perturbation
+    center_lat, center_lon = DELHI_CENTER[0], DELHI_CENTER[1]
+    base_cell_pms = np.array([float(c.get("pm25", 110.0)) for c in base_grid], dtype=float)
+    base_cell_aods = np.array([float(c.get("aod", 0.48)) for c in base_grid], dtype=float)
+    base_cell_sigmas = np.array([float(c.get("sigma", 14.2)) for c in base_grid], dtype=float)
+    d_lats = np.array([float(c.get("center_lat", center_lat)) - center_lat for c in base_grid], dtype=float)
+    d_lons = np.array([float(c.get("center_lon", center_lon)) - center_lon for c in base_grid], dtype=float)
+
+    base_station_pms = np.array([float(s.get("pm25", 110.0)) for s in stations], dtype=float)
+    st_dlats = np.array([float(s.get("lat", center_lat)) - center_lat for s in stations], dtype=float)
+    st_dlons = np.array([float(s.get("lon", center_lon)) - center_lon for s in stations], dtype=float)
+
+    frames = []
+    for h in horizons:
+        target_dt = now + datetime.timedelta(hours=int(h))
+        target_iso = target_dt.strftime("%Y-%m-%dT%H:00")
+
+        if h == 0:
+            frames.append({
+                "offset_h": 0,
+                "short_label": "Live",
+                "full_label": f"LIVE NOW · {now.strftime('%d %b, %H:%M IST')}",
+                "is_forecast": False,
+                "mean_pm25": round(float(np.mean(base_cell_pms)), 1),
+                "max_pm25": round(float(np.max(base_cell_pms)), 1),
+                "aod": round(live_aod, 2),
+                "wind_speed": round(live_wind_spd, 1),
+                "wind_direction": int(live_wind_dir),
+                "blh": round(live_blh, 0),
+                "temp": round(live_temp, 1),
+                "rh": round(live_rh, 0),
+                "uncertainty_sigma": round(float(np.mean(base_cell_sigmas)), 1),
+                "source": "Live WAQI + Open-Meteo",
+                "cell_pm": [round(float(x), 1) for x in base_cell_pms],
+                "cell_aod": [round(float(x), 2) for x in base_cell_aods],
+                "cell_sigma": [round(float(x), 1) for x in base_cell_sigmas],
+                "station_pm": [int(round(float(x))) for x in base_station_pms],
+            })
+            continue
+
+        # Future meteorology from Open-Meteo ERA5
+        f_wind_spd = _lookup_hourly_value(w_hourly, "wind_speed_10m", target_iso, live_wind_spd)
+        f_wind_dir = int(round(_lookup_hourly_value(w_hourly, "wind_direction_10m", target_iso, live_wind_dir)))
+        f_blh = max(35.0, _lookup_hourly_value(w_hourly, "boundary_layer_height", target_iso, live_blh))
+        f_temp = _lookup_hourly_value(w_hourly, "temperature_2m", target_iso, live_temp)
+        f_rh = _lookup_hourly_value(w_hourly, "relative_humidity_2m", target_iso, live_rh)
+
+        # Future CAMS air quality & AOD
+        cams_pm = _lookup_hourly_value(aq_hourly, "pm2_5", target_iso, live_pm)
+        cams_aod = _lookup_hourly_value(aq_hourly, "aerosol_optical_depth", target_iso, live_aod)
+
+        # Blend ML residual-delta forecast (strongest up to +24h) + CAMS + BLH dispersion modifier
+        ml_pred_pm, ml_std = _interp_ml(h)
+        if h <= 24:
+            blended_pm = 0.55 * ml_pred_pm + 0.45 * cams_pm
+            src_label = "RF Lag Model + Open-Meteo CAMS"
+        else:
+            blended_pm = 0.20 * ml_pred_pm + 0.80 * cams_pm
+            src_label = "Open-Meteo CAMS + ERA5"
+
+        # Physical BLH/wind modulation factor normalized smoothly around current baseline
+        ratio_core = float(np.clip(blended_pm / max(live_pm, 15.0), 0.35, 2.8))
+        blh_mod = float(np.clip((live_blh + 120.0) / (f_blh + 120.0), 0.78, 1.28))
+        wind_mod = float(np.clip((live_wind_spd + 3.0) / (f_wind_spd + 3.0), 0.82, 1.22))
+        combined_ratio = float(np.clip(0.75 * ratio_core + 0.25 * ratio_core * (0.6 * blh_mod + 0.4 * wind_mod), 0.35, 3.0))
+
+        # Subtle directional plume advection along future wind vector
+        # Meteorological wind_direction is "from", so downwind plume moves +180 deg
+        downwind_rad = np.radians((f_wind_dir + 180) % 360)
+        ux = np.sin(downwind_rad)
+        uy = np.cos(downwind_rad)
+        adv_strength = min(0.14, 0.03 + 0.002 * f_wind_spd * min(h, 24) / 6.0)
+
+        cell_proj = (d_lons * ux + d_lats * uy) / 0.22  # normalized ~[-1, +1]
+        cell_factor = combined_ratio * (1.0 + adv_strength * cell_proj)
+        fut_cell_pms = np.clip(base_cell_pms * cell_factor, 12.0, 650.0)
+
+        aod_ratio = float(np.clip(cams_aod / max(live_aod, 0.12), 0.35, 2.5))
+        fut_cell_aods = np.clip(base_cell_aods * (0.6 * aod_ratio + 0.4 * combined_ratio), 0.10, 2.20)
+        horizon_unc = round(float(min(75.0, 0.45 * ml_std + 0.4 * h)), 1)
+        fut_cell_sigmas = np.clip(base_cell_sigmas + horizon_unc * 0.5, 8.0, 95.0)
+
+        st_proj = (st_dlons * ux + st_dlats * uy) / 0.22
+        st_factor = combined_ratio * (1.0 + adv_strength * st_proj)
+        fut_st_pms = np.clip(base_station_pms * st_factor, 12.0, 650.0)
+
+        frames.append({
+            "offset_h": int(h),
+            "short_label": f"+{h}h",
+            "full_label": f"+{h}h · {target_dt.strftime('%d %b, %H:%M IST')}",
+            "is_forecast": True,
+            "mean_pm25": round(float(np.mean(fut_cell_pms)), 1),
+            "max_pm25": round(float(np.max(fut_cell_pms)), 1),
+            "aod": round(float(cams_aod), 2),
+            "wind_speed": round(float(f_wind_spd), 1),
+            "wind_direction": int(f_wind_dir),
+            "blh": round(float(f_blh), 0),
+            "temp": round(float(f_temp), 1),
+            "rh": round(float(f_rh), 0),
+            "uncertainty_sigma": horizon_unc,
+            "source": src_label,
+            "cell_pm": [round(float(x), 1) for x in fut_cell_pms],
+            "cell_aod": [round(float(x), 2) for x in fut_cell_aods],
+            "cell_sigma": [round(float(x), 1) for x in fut_cell_sigmas],
+            "station_pm": [int(round(float(x))) for x in fut_st_pms],
+        })
+
+    return frames
+
 

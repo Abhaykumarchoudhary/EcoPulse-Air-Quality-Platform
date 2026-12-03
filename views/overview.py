@@ -12,10 +12,14 @@ from components.map_view import render_leaflet_fused_map
 from utils.chart_helpers import render_overview_sparkline
 from data.grid import DEFAULT_GRID, get_grid_stats
 from data.anomalies import get_anomaly_count_month
+from data.model_metrics import BEST_MODEL_NAME, MODEL_COMPARISON
 from data.live_api import (
     fetch_live_delhi_air_quality,
     fetch_live_delhi_weather,
     fetch_live_station_readings,
+    fetch_live_forecast_data,
+    fetch_live_satellite_fires,
+    fetch_delhi_traffic_congestion,
     generate_live_grid
 )
 import datetime
@@ -27,7 +31,7 @@ def render_overview_page():
     if is_live:
         aq = fetch_live_delhi_air_quality()
         weather = fetch_live_delhi_weather()
-        stations = fetch_live_station_readings()
+        stations = fetch_live_station_readings(force_live_api=True)
         active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
         
         now = datetime.datetime.now()
@@ -40,7 +44,7 @@ def render_overview_page():
         worst_val = worst_st["pm25"]
         worst_status = worst_st["status"]
     else:
-        stations = fetch_live_station_readings()
+        stations = fetch_live_station_readings(force_live_api=True)
         active_grid = DEFAULT_GRID
         date_display = "12 Jan 2025"
         worst_st = next((s for s in stations if s.get("is_worst")), stations[0])
@@ -76,14 +80,23 @@ def render_overview_page():
     
     # 4 Key Metric Cards Row (Each card has its own container with colored left accent)
     stats = get_grid_stats(active_grid)
+    live_fc = fetch_live_forecast_data() if is_live else None
+    if is_live and live_fc and len(live_fc.get("historical", [])) >= 2:
+        prev_obs = float(live_fc["historical"][-2]["observed"])
+        pct_vs_prev = round(((mean_pm - prev_obs) / max(prev_obs, 1.0)) * 100.0, 1)
+    else:
+        pct_vs_prev = 8.0 if not is_live else round((mean_pm - 112.0) / 112.0 * 100, 1)
+
     render_overview_metrics(
         mean_pm25=mean_pm,
-        pct_change=8.0 if not is_live else round((mean_pm - 112.0) / 112.0 * 100, 1),
+        pct_change=pct_vs_prev,
         most_polluted_area=worst_area,
         most_polluted_val=worst_val,
         most_polluted_status=worst_status,
         anomaly_days=get_anomaly_count_month(),
-        r2_score=0.78
+        r2_score=max((m["r2"] for m in MODEL_COMPARISON if m.get("is_best")), default=0.78),
+        date_tag=datetime.datetime.now().strftime("%d %b").upper() if is_live else "12 JAN",
+        accuracy_sub=f"{BEST_MODEL_NAME} · Oct-Dec test"
     )
     
     # Middle Row: Fused Map Container (Left 65%) and Next 3 Days + About Containers (Right 35%)
@@ -145,7 +158,17 @@ def render_overview_page():
                 unsafe_allow_html=True
             )
             
-            spark_fig = render_overview_sparkline()
+            if is_live and live_fc and live_fc.get("historical") and live_fc.get("forecast"):
+                hist_pts = live_fc["historical"][-5:]
+                fut_pts = live_fc["forecast"][:3]
+                spark_fig = render_overview_sparkline(
+                    past_days=[p["observed"] for p in hist_pts],
+                    forecast_days=[f["predicted"] for f in fut_pts],
+                    past_labels=[p["day_label"] for p in hist_pts],
+                    forecast_labels=[f["day_label"] for f in fut_pts],
+                )
+            else:
+                spark_fig = render_overview_sparkline()
             st.plotly_chart(spark_fig, use_container_width=True, config={"displayModeBar": False})
             
         # Separate Container 2: About this project
@@ -160,6 +183,40 @@ def render_overview_page():
                 '</p></div>',
                 unsafe_allow_html=True
             )
+
+        # Separate Container 3: Environmental Intelligence Insight
+        if is_live and aq and weather:
+            try:
+                from train_model import generate_environmental_insight
+                fires = fetch_live_satellite_fires()
+                traffic = fetch_delhi_traffic_congestion()
+                delay_pct = float(traffic.get("avg_delay_pct", 0.0)) if traffic else 0.0
+                traffic_lvl = "heavy" if delay_pct >= 40.0 else ("moderate" if delay_pct >= 20.0 else "normal")
+                insight_text = generate_environmental_insight(
+                    pm25=float(aq["pm2_5"]),
+                    aod=float(aq["aod"]),
+                    blh=float(weather.get("boundary_layer_height", 500)),
+                    wind_speed=float(weather.get("wind_speed", 5)) / 3.6,
+                    temperature=float(weather.get("temperature", 25)),
+                    humidity=float(weather.get("humidity", 60)),
+                    fire_count=len(fires) if fires else 0,
+                    traffic_level=traffic_lvl
+                )
+            except Exception:
+                insight_text = "Environmental Intelligence Engine is loading..."
+
+            with st.container(border=True):
+                st.markdown(f"""
+                <div style="padding: 4px 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px;">
+                        <span style="font-size: 18px;">🧠</span>
+                        <span style="font-size: 14px; font-weight: 700; color: #0f172a;">Environmental Intelligence</span>
+                    </div>
+                    <p style="font-size: 12.5px; color: #475569; line-height: 1.6; margin: 0;">
+                        {insight_text}
+                    </p>
+                </div>
+                """, unsafe_allow_html=True)
 
     # Separate Container 3: Bottom Pipeline Stepper
     with st.container(border=True):

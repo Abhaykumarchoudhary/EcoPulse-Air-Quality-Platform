@@ -30,16 +30,32 @@ def get_base_layout(height: int = 340):
         )
     )
 
-def render_overview_sparkline(past_days: List[int] = [95, 108, 102, 118, 112], forecast_days: List[int] = [128, 145, 119]):
+def render_overview_sparkline(
+    past_days: List[float] = [95, 108, 102, 118, 112],
+    forecast_days: List[float] = [128, 145, 119],
+    past_labels: List[str] = None,
+    forecast_labels: List[str] = None
+):
     """
     Renders compact sparkline for Wireframe 1 'Next 3 days' card.
     Past line is navy, today has a vertical divider, future has colored dots.
     """
     fig = go.Figure()
-    
-    x_past = ["-4d", "-3d", "-2d", "Yesterday", "Today"]
-    x_future = ["Today", "+1d", "+2d", "+3d"]
-    y_future = [past_days[-1]] + forecast_days
+
+    if past_labels and len(past_labels) == len(past_days):
+        x_past = past_labels
+    else:
+        x_past = ["-4d", "-3d", "-2d", "Yesterday", "Today"][-len(past_days):]
+
+    if forecast_labels and len(forecast_labels) == len(forecast_days):
+        x_fut_only = forecast_labels
+    else:
+        x_fut_only = [f"+{i+1}d" for i in range(len(forecast_days))]
+
+    today_label = x_past[-1]
+    x_future = [today_label] + x_fut_only
+    y_future = [past_days[-1]] + list(forecast_days)
+    all_x = x_past + x_fut_only
     
     # Historical past line
     fig.add_trace(go.Scatter(
@@ -53,12 +69,13 @@ def render_overview_sparkline(past_days: List[int] = [95, 108, 102, 118, 112], f
     ))
     
     # Forecast line
+    fut_colors = ["#0f172a", "#f97316", "#ef4444", "#14b8a6"][:len(y_future)]
     fig.add_trace(go.Scatter(
         x=x_future,
         y=y_future,
         mode="lines+markers",
         line=dict(color="#0f766e", width=2, dash="dot"),
-        marker=dict(size=8, color=["#0f172a", "#f97316", "#ef4444", "#14b8a6"]),
+        marker=dict(size=8, color=fut_colors),
         name="Forecast",
         hoverinfo="y"
     ))
@@ -66,15 +83,15 @@ def render_overview_sparkline(past_days: List[int] = [95, 108, 102, 118, 112], f
     # Vertical line at Today
     fig.add_shape(
         type="line",
-        x0="Today",
-        x1="Today",
+        x0=today_label,
+        x1=today_label,
         y0=0,
         y1=1,
         yref="paper",
         line=dict(color="#94a3b8", width=1.5, dash="dash")
     )
     fig.add_annotation(
-        x="Today",
+        x=today_label,
         y=0.04,
         yref="paper",
         text="Today",
@@ -85,8 +102,8 @@ def render_overview_sparkline(past_days: List[int] = [95, 108, 102, 118, 112], f
     layout = get_base_layout(height=170)
     layout.update(
         showlegend=False,
-        margin=dict(l=25, r=15, t=10, b=25),
-        xaxis=dict(showgrid=False, linecolor="#e2e8f0"),
+        margin=dict(l=30, r=15, t=10, b=25),
+        xaxis=dict(showgrid=False, linecolor="#e2e8f0", categoryorder="array", categoryarray=all_x),
         yaxis=dict(showgrid=True, gridcolor="#f8fafc", title=None)
     )
     fig.update_layout(layout)
@@ -98,10 +115,22 @@ def render_3day_forecast_chart(historical: List[Dict[str, Any]], forecast: List[
     and Today vertical separator matching Wireframe 2b.
     """
     fig = go.Figure()
+
+    h_x = [h["day_label"] for h in historical]
+    h_y = [h["observed"] for h in historical]
+    f_x = [f["day_label"] for f in forecast]
+    f_upper = [f["upper"] for f in forecast]
+    f_lower = [f["lower"] for f in forecast]
+    f_pred = [f["predicted"] for f in forecast]
+
+    all_vals = h_y + f_upper + f_lower + f_pred
+    y_min = max(0, int(min(all_vals) - 25)) if all_vals else 55
+    y_max = max(230, int(max(all_vals) + 25)) if all_vals else 240
+    all_x = h_x + f_x
     
     # Background AQI Bands
-    # Very Poor: 121 to 250
-    fig.add_hrect(y0=121, y1=240, fillcolor="#fee2e2", opacity=0.45, line_width=0,
+    # Very Poor: 121 to top
+    fig.add_hrect(y0=121, y1=y_max, fillcolor="#fee2e2", opacity=0.45, line_width=0,
                   annotation_text="Very Poor band", annotation_position="top left",
                   annotation_font=dict(color="#991b1b", size=10))
     # Poor: 91 to 121
@@ -113,28 +142,7 @@ def render_3day_forecast_chart(historical: List[Dict[str, Any]], forecast: List[
                   annotation_text="Moderate band", annotation_position="top left",
                   annotation_font=dict(color="#854d0e", size=10))
     
-    # Uncertainty cone for forecast (upper & lower bounds)
-    f_x = [f["day_label"] for f in forecast]
-    f_upper = [f["upper"] for f in forecast]
-    f_lower = [f["lower"] for f in forecast]
-    f_pred = [f["predicted"] for f in forecast]
-    
-    # Shaded uncertainty band
-    fig.add_trace(go.Scatter(
-        x=f_x + f_x[::-1],
-        y=f_upper + f_lower[::-1],
-        fill="toself",
-        fillcolor="rgba(20, 184, 166, 0.22)",
-        line=dict(color="rgba(255,255,255,0)"),
-        hoverinfo="skip",
-        name="Uncertainty band",
-        showlegend=False
-    ))
-    
-    # Past 7 days (solid navy line)
-    h_x = [h["day_label"] for h in historical]
-    h_y = [h["observed"] for h in historical]
-    
+    # Past 7 days FIRST so categorical axis stays chronological left -> right
     fig.add_trace(go.Scatter(
         x=h_x,
         y=h_y,
@@ -143,6 +151,21 @@ def render_3day_forecast_chart(historical: List[Dict[str, Any]], forecast: List[
         line=dict(color="#0f172a", width=2.5),
         marker=dict(size=6, color="#0f172a"),
         hovertemplate="Observed: %{y} µg/m³<extra></extra>"
+    ))
+
+    # Shaded uncertainty band bridging from Today
+    cone_x = [h_x[-1]] + f_x
+    cone_upper = [h_y[-1]] + f_upper
+    cone_lower = [h_y[-1]] + f_lower
+    fig.add_trace(go.Scatter(
+        x=cone_x + cone_x[::-1],
+        y=cone_upper + cone_lower[::-1],
+        fill="toself",
+        fillcolor="rgba(20, 184, 166, 0.22)",
+        line=dict(color="rgba(255,255,255,0)"),
+        hoverinfo="skip",
+        name="Uncertainty band",
+        showlegend=False
     ))
     
     # Connect last historical point to forecast
@@ -183,8 +206,8 @@ def render_3day_forecast_chart(historical: List[Dict[str, Any]], forecast: List[
     layout = get_base_layout(height=320)
     layout.update(
         showlegend=False,
-        yaxis=dict(title="PM₂.₅ (µg/m³)", range=[55, 230]),
-        xaxis=dict(showgrid=False)
+        yaxis=dict(title="PM₂.₅ (µg/m³)", range=[y_min, y_max]),
+        xaxis=dict(showgrid=False, categoryorder="array", categoryarray=all_x)
     )
     fig.update_layout(layout)
     return fig
@@ -251,18 +274,22 @@ def render_obs_vs_pred_timeseries(series: List[Dict[str, Any]]):
 
 def render_scatter_obs_vs_pred(points: List[Dict[str, Any]]):
     """
-    Observed vs Predicted scatter plot (R^2 = 0.78) with teal dots, 40% opacity,
-    and 1:1 dashed line for Wireframe 2c.
+    Observed vs Predicted scatter plot with teal dots, 40% opacity,
+    and dynamic 1:1 dashed parity line scaled to actual test values.
     """
     x_obs = [p["observed"] for p in points]
     y_pred = [p["predicted"] for p in points]
+
+    all_pts = x_obs + y_pred
+    lo = max(0, int(min(all_pts) - 15)) if all_pts else 0
+    hi = max(260, int(max(all_pts) + 25)) if all_pts else 260
     
     fig = go.Figure()
     
     # 1:1 Reference Line
     fig.add_trace(go.Scatter(
-        x=[40, 260],
-        y=[40, 260],
+        x=[lo, hi],
+        y=[lo, hi],
         mode="lines",
         name="1:1 line",
         line=dict(color="#94a3b8", width=1.5, dash="dash"),
@@ -286,8 +313,8 @@ def render_scatter_obs_vs_pred(points: List[Dict[str, Any]]):
     layout = get_base_layout(height=280)
     layout.update(
         showlegend=False,
-        xaxis=dict(title="Observed PM₂.₅ (µg/m³)", range=[35, 265]),
-        yaxis=dict(title="Predicted PM₂.₅ (µg/m³)", range=[35, 265])
+        xaxis=dict(title="Observed PM₂.₅ (µg/m³)", range=[lo, hi]),
+        yaxis=dict(title="Predicted PM₂.₅ (µg/m³)", range=[lo, hi])
     )
     fig.update_layout(layout)
     return fig

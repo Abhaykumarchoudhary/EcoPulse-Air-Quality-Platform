@@ -37,3 +37,7 @@ Thumbs.db
 
 # Scratch scripts
 scratch/
+
+# Large local station training CSV datasets (downloaded locally into data/raw/)
+data/raw/Raw_Data_*.csv
+data/raw/cpcb_stations.csv

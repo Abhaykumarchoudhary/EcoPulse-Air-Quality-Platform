@@ -33,11 +33,13 @@ def render_leaflet_fused_map(
     wind_data: Optional[Dict[str, Any]] = None,
     show_wind: bool = False,
     fire_hotspots: Optional[List[Dict[str, Any]]] = None,
-    show_fires: bool = False
+    show_fires: bool = False,
+    prediction_frames: Optional[List[Dict[str, Any]]] = None
 ):
     """
     Renders ultra-high quality Leaflet map with Retina basemaps, dual discrete/smooth modes,
-    live wind flow streamlines, floating inspection HUD, and numeric station badges.
+    live wind flow streamlines, floating inspection HUD, numeric station badges,
+    and an interactive on-map Time-Prediction Cursor (Live -> +72h).
     """
     grid_json = _safe_json_dumps(grid_cells)
     active_stations = stations if (stations and len(stations) > 0) else STATIONS
@@ -47,6 +49,8 @@ def render_leaflet_fused_map(
     wind_json = _safe_json_dumps(wind_info)
     bounds_json = _safe_json_dumps(NCR_BOUNDS)
     fires_json = _safe_json_dumps(fire_hotspots or [])
+    frames_json = _safe_json_dumps(prediction_frames or [])
+    has_frames_js = "true" if (prediction_frames and len(prediction_frames) > 1) else "false"
     show_fires_js = "true" if show_fires else "false"
     
     # Normalize basemap theme key
@@ -88,8 +92,8 @@ def render_leaflet_fused_map(
         <script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
         <style>
             * {{ box-sizing: border-box; }}
-            body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: #0f172a; overflow: hidden; }}
-            #map-container {{ position: relative; width: 100%; height: {height}px; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1); border: 1px solid #cbd5e1; }}
+            body {{ margin: 0; padding: 0; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; background: transparent; overflow: hidden; }}
+            #map-container {{ position: relative; width: 100%; height: {height}px; border-radius: 12px; overflow: hidden; box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15), 0 8px 10px -6px rgba(15, 23, 42, 0.1); border: 1px solid #cbd5e1; background: #e2e8f0; }}
             #map {{ width: 100%; height: 100%; }}
             
             /* Glassmorphic Floating HUD (Inspection Card) */
@@ -285,13 +289,147 @@ def render_leaflet_fused_map(
                 bottom: 18px;
                 right: 18px;
                 z-index: 1000;
-                background: rgba(255, 255, 255, 0.9);
+                background: rgba(255, 255, 255, 0.92);
                 border: 1px solid #cbd5e1;
                 border-radius: 6px;
-                padding: 3px 8px;
+                padding: 3px 9px;
                 font-size: 11px;
                 color: #475569;
                 font-weight: 600;
+                box-shadow: 0 2px 8px rgba(0,0,0,0.08);
+            }}
+
+            /* Below-Map Time Prediction Cursor Panel */
+            .map-time-cursor {{
+                margin-top: 10px;
+                width: 100%;
+                background: #0f172a;
+                border: 1px solid #1e293b;
+                border-radius: 12px;
+                padding: 12px 16px;
+                color: #f8fafc;
+                box-shadow: 0 6px 20px rgba(15, 23, 42, 0.14);
+            }}
+            .tc-top-row {{
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 8px;
+                margin-bottom: 6px;
+                flex-wrap: wrap;
+            }}
+            .tc-left {{
+                display: flex;
+                align-items: center;
+                gap: 8px;
+            }}
+            .tc-play-btn {{
+                width: 26px;
+                height: 26px;
+                border-radius: 50%;
+                border: 1px solid rgba(45, 212, 191, 0.5);
+                background: rgba(20, 184, 166, 0.22);
+                color: #5eead4;
+                font-size: 11px;
+                cursor: pointer;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                transition: all 0.15s ease;
+            }}
+            .tc-play-btn:hover {{
+                background: #0f766e;
+                color: #ffffff;
+            }}
+            .tc-badge {{
+                font-size: 10.5px;
+                font-weight: 800;
+                padding: 2px 7px;
+                border-radius: 4px;
+                letter-spacing: 0.3px;
+            }}
+            .tc-badge-live {{
+                background: rgba(16, 185, 129, 0.2);
+                color: #34d399;
+                border: 1px solid rgba(16, 185, 129, 0.4);
+            }}
+            .tc-badge-pred {{
+                background: rgba(139, 92, 246, 0.25);
+                color: #c4b5fd;
+                border: 1px solid rgba(139, 92, 246, 0.45);
+            }}
+            .tc-time-text {{
+                font-size: 12px;
+                font-weight: 700;
+                color: #f1f5f9;
+            }}
+            .tc-right {{
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 11px;
+            }}
+            .tc-pm-pill {{
+                padding: 2px 8px;
+                border-radius: 5px;
+                font-weight: 800;
+                font-size: 11.5px;
+            }}
+            .tc-met {{
+                color: #94a3b8;
+                font-size: 10.5px;
+            }}
+            .tc-slider {{
+                width: 100%;
+                height: 6px;
+                -webkit-appearance: none;
+                appearance: none;
+                background: linear-gradient(90deg, #10b981 0%, #14b8a6 35%, #8b5cf6 100%);
+                border-radius: 999px;
+                outline: none;
+                cursor: pointer;
+                margin: 2px 0 4px 0;
+            }}
+            .tc-slider::-webkit-slider-thumb {{
+                -webkit-appearance: none;
+                appearance: none;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #ffffff;
+                border: 3px solid #14b8a6;
+                box-shadow: 0 0 10px rgba(20, 184, 166, 0.85);
+                cursor: grab;
+            }}
+            .tc-slider::-moz-range-thumb {{
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #ffffff;
+                border: 3px solid #14b8a6;
+                box-shadow: 0 0 10px rgba(20, 184, 166, 0.85);
+                cursor: grab;
+            }}
+            .tc-ticks {{
+                display: flex;
+                justify-content: space-between;
+                gap: 4px;
+                font-size: 10px;
+                color: #94a3b8;
+            }}
+            .tc-tick-btn {{
+                background: transparent;
+                border: none;
+                color: #94a3b8;
+                font-size: 10px;
+                font-weight: 600;
+                cursor: pointer;
+                padding: 1px 4px;
+                border-radius: 3px;
+            }}
+            .tc-tick-btn:hover, .tc-tick-btn.active {{
+                color: #5eead4;
+                background: rgba(20, 184, 166, 0.16);
             }}
 
             /* Custom Station Pin Badges */
@@ -474,6 +612,23 @@ def render_leaflet_fused_map(
             <div class="zoom-level-label" id="zoom-label">Delhi · Zoom 10</div>
         </div>
 
+        <!-- Interactive Time Prediction Cursor Below Map (Live Now -> +72h Forecast) -->
+        <div class="map-time-cursor" id="map-time-cursor" style="display: {"block" if (prediction_frames and len(prediction_frames) > 1) else "none"};">
+            <div class="tc-top-row">
+                <div class="tc-left">
+                    <button class="tc-play-btn" id="tc-play-btn" onclick="togglePlayCursor()" title="Animate future prediction">▶</button>
+                    <span class="tc-badge tc-badge-live" id="tc-badge">● LIVE NOW</span>
+                    <span class="tc-time-text" id="tc-time-label">Current Telemetry</span>
+                </div>
+                <div class="tc-right">
+                    <span class="tc-met" id="tc-met-label">Wind -- · BLH --</span>
+                    <span class="tc-pm-pill" id="tc-pm-pill" style="background:#fee2e2; color:#991b1b;">-- µg/m³</span>
+                </div>
+            </div>
+            <input type="range" class="tc-slider" id="tc-slider" min="0" max="{max(0, len(prediction_frames or []) - 1)}" value="0" step="1" oninput="setPredictionFrame(parseInt(this.value))" />
+            <div class="tc-ticks" id="tc-ticks"></div>
+        </div>
+
         <!-- SVG Patterns for Gap-fill Hatching -->
         <svg width="0" height="0" style="position:absolute;">
             <defs>
@@ -534,6 +689,11 @@ def render_leaflet_fused_map(
             var stationsData = {stations_json};
             var windInfo = {wind_json};
             var ncrBounds = {bounds_json};
+            var predictionFrames = {frames_json};
+            var hasPredictionFrames = {has_frames_js};
+            var categoriesList = {categories_json};
+            var currentFrameIdx = 0;
+            var playTimer = null;
             var layerMode = "{layer_mode}";
             var layerOpacity = {opacity};
             var showStations = {"true" if show_stations else "false"};
@@ -546,6 +706,31 @@ def render_leaflet_fused_map(
             var hudAod = document.getElementById('hud-aod');
             var hudSigma = document.getElementById('hud-sigma');
             var hudSource = document.getElementById('hud-source');
+            var hudDot = document.querySelector('.hud-live-dot');
+
+            function getAqiCat(pm) {{
+                for (var idx = 0; idx < categoriesList.length; idx++) {{
+                    var c = categoriesList[idx];
+                    if (pm >= c.min && pm <= c.max) return c;
+                }}
+                return categoriesList[categoriesList.length - 1];
+            }}
+
+            // Initialize mutable current fields for grid & live stations
+            gridData.forEach(function(cell) {{
+                cell.cur_pm25 = cell.pm25;
+                cell.cur_aod = cell.aod;
+                cell.cur_sigma = cell.sigma || 14.2;
+                cell.cur_cat = cell.category;
+                cell.cur_color = cell.color;
+                cell.cur_bg = cell.bg_color;
+                cell.cur_text = cell.text_color;
+            }});
+            stationsData.forEach(function(st) {{
+                st.live_pm25 = st.pm25;
+                st.cur_pm25 = st.pm25;
+                st.cur_status = st.status;
+            }});
 
             // Fly to landmark function
             window.flyToLoc = function(lat, lon, zoom, name) {{
@@ -555,11 +740,12 @@ def render_leaflet_fused_map(
             }};
 
             // 1. Smooth Heatmap Mode via Leaflet-Heat
+            var heatLayerObj = null;
             if (layerMode === "smooth") {{
                 var heatPoints = gridData.map(function(cell) {{
-                    return [cell.center_lat, cell.center_lon, Math.min(1.0, cell.pm25 / 235.0)];
+                    return [cell.center_lat, cell.center_lon, Math.min(1.0, cell.cur_pm25 / 235.0)];
                 }});
-                L.heatLayer(heatPoints, {{
+                heatLayerObj = L.heatLayer(heatPoints, {{
                     radius: 36,
                     blur: 24,
                     maxZoom: 14,
@@ -575,121 +761,142 @@ def render_leaflet_fused_map(
                 }}).addTo(map);
             }}
 
-            // 2. High-Resolution Discrete 1 km Grid Cells (if not original basemap mode and not purely smooth)
-            var highlightedRect = null;
+            // 2. High-Resolution Discrete 1 km Grid Cells
+            var gridRects = [];
             if (layerMode !== "original") {{
                 gridData.forEach(function(cell) {{
-                var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
-                var fillColor = cell.color;
-                var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                var strokeColor = (layerMode === "smooth") ? "transparent" : "#ffffff";
-                var strokeWidth = (layerMode === "smooth") ? 0 : 0.35;
+                    var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
+                    var fillColor = cell.cur_color;
+                    var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : "#ffffff";
+                    var strokeWidth = (layerMode === "smooth") ? 0 : 0.35;
 
-                if (layerMode === "aod") {{
-                    var aodVal = cell.aod;
-                    fillColor = aodVal > 0.85 ? "#b91c1c" : aodVal > 0.60 ? "#f97316" : aodVal > 0.35 ? "#eab308" : "#22c55e";
-                }} else if (layerMode === "gap_filled") {{
-                    if (!cell.is_gap_filled) {{
-                        fillOpacity = 0.06;
-                    }} else {{
-                        fillColor = "#ef4444";
-                        fillOpacity = 0.85;
+                    if (layerMode === "aod") {{
+                        var aodVal = cell.cur_aod;
+                        fillColor = aodVal > 0.85 ? "#b91c1c" : aodVal > 0.60 ? "#f97316" : aodVal > 0.35 ? "#eab308" : "#22c55e";
+                    }} else if (layerMode === "gap_filled") {{
+                        if (!cell.is_gap_filled) {{
+                            fillOpacity = 0.06;
+                        }} else {{
+                            fillColor = "#ef4444";
+                            fillOpacity = 0.85;
+                        }}
                     }}
-                }}
 
-                var rect = L.rectangle(bounds, {{
-                    color: strokeColor,
-                    weight: strokeWidth,
-                    fillColor: fillColor,
-                    fillOpacity: fillOpacity
-                }}).addTo(map);
-
-                // Gap-filled subtle hatch pattern overlay
-                if (cell.is_gap_filled && layerMode !== "smooth") {{
-                    L.rectangle(bounds, {{
-                        color: "transparent",
-                        weight: 0,
-                        fillColor: "#0f172a",
-                        fillOpacity: 0.22
+                    var rect = L.rectangle(bounds, {{
+                        color: strokeColor,
+                        weight: strokeWidth,
+                        fillColor: fillColor,
+                        fillOpacity: fillOpacity
                     }}).addTo(map);
-                }}
 
-                // Hover interaction: Live update HUD
-                rect.on('mouseover', function(e) {{
-                    rect.setStyle({{ color: '#38bdf8', weight: 2.0 }});
-                    rect.bringToFront();
-                    
-                    hudTitle.innerText = cell.nearest_station;
-                    hudCoords.innerText = cell.center_lat.toFixed(3) + '°N, ' + cell.center_lon.toFixed(3) + '°E';
-                    hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cell.bg_color}}; color:${{cell.text_color}};">${{cell.pm25}} µg/m³ (${{cell.category}})</span>`;
-                    hudAod.innerText = cell.aod + ' (MCD19A2)';
-                    hudSigma.innerText = '± ' + (cell.sigma || 14.2) + ' µg/m³';
-                    hudSource.innerText = cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'MODIS Satellite Fused';
-                }});
+                    // Gap-filled subtle hatch pattern overlay
+                    if (cell.is_gap_filled && layerMode !== "smooth") {{
+                        L.rectangle(bounds, {{
+                            color: "transparent",
+                            weight: 0,
+                            fillColor: "#0f172a",
+                            fillOpacity: 0.22
+                        }}).addTo(map);
+                    }}
 
-                rect.on('mouseout', function(e) {{
-                    rect.setStyle({{ color: strokeColor, weight: strokeWidth }});
-                }});
+                    // Hover interaction: Live update HUD for active cursor time
+                    rect.on('mouseover', function() {{
+                        rect.setStyle({{ color: '#38bdf8', weight: 2.0 }});
+                        rect.bringToFront();
 
-                // Interactive Popup
-                var popupHtml = `
-                    <div class="custom-cell-popup">
-                        <div class="popup-station-name">${{cell.nearest_station}} (1 km Cell)</div>
-                        <div class="popup-pm-val" style="color:${{cell.color}};">${{cell.pm25}} µg/m³</div>
-                        <div class="popup-category">${{cell.category}} Air Quality</div>
-                        <div class="popup-meta">
-                            <span>🛰️ MODIS MAIAC AOD: <strong>${{cell.aod}}</strong></span>
-                            <span>🎯 Uncertainty: <strong>± ${{cell.sigma || 14.2}} µg/m³</strong></span>
-                            <span>📡 Data: <strong>${{cell.is_gap_filled ? 'Gap-Filled Model' : 'Satellite AOD Fused'}}</strong></span>
-                        </div>
-                    </div>
-                `;
-                rect.bindPopup(popupHtml);
+                        var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
+                        var timeTag = (fObj && fObj.is_forecast) ? (' (' + fObj.short_label + ' Forecast)') : '';
+                        hudTitle.innerText = cell.nearest_station + timeTag;
+                        hudCoords.innerText = cell.center_lat.toFixed(3) + '°N, ' + cell.center_lon.toFixed(3) + '°E';
+                        hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cell.cur_bg}}; color:${{cell.cur_text}};">${{cell.cur_pm25}} µg/m³ (${{cell.cur_cat}})</span>`;
+                        hudAod.innerText = cell.cur_aod + ' (MCD19A2)';
+                        hudSigma.innerText = '± ' + cell.cur_sigma + ' µg/m³';
+                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'MODIS Satellite Fused');
+                    }});
+
+                    rect.on('mouseout', function() {{
+                        rect.setStyle({{ color: strokeColor, weight: strokeWidth }});
+                    }});
+
+                    rect.bindPopup(function() {{
+                        var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
+                        var hTxt = (fObj && fObj.is_forecast) ? ('Predicted ' + fObj.full_label) : 'Live 1 km Cell';
+                        return `
+                            <div class="custom-cell-popup">
+                                <div class="popup-station-name">${{cell.nearest_station}} (${{hTxt}})</div>
+                                <div class="popup-pm-val" style="color:${{cell.cur_color}};">${{cell.cur_pm25}} µg/m³</div>
+                                <div class="popup-category">${{cell.cur_cat}} Air Quality</div>
+                                <div class="popup-meta">
+                                    <span>🛰️ MODIS MAIAC AOD: <strong>${{cell.cur_aod}}</strong></span>
+                                    <span>🎯 Uncertainty: <strong>± ${{cell.cur_sigma}} µg/m³</strong></span>
+                                    <span>📡 Data: <strong>${{(fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled Model' : 'Satellite AOD Fused')}}</strong></span>
+                                </div>
+                            </div>
+                        `;
+                    }});
+
+                    gridRects.push({{ rect: rect, cell: cell, strokeColor: strokeColor, strokeWidth: strokeWidth }});
                 }});
             }}
 
-            // 3. Live Wind Streamlines & Vectors
+            // 3. Live & Predicted Wind Streamlines & Vectors
+            var windMarkers = [];
             if (layerMode === "wind" || { "true" if show_wind else "false" }) {{
                 var windDir = windInfo.wind_direction || 290;
-                var windSpd = windInfo.wind_speed || 5.4;
-                var arrowSvg = `
-                    <svg width="24" height="24" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{windDir + 90}}deg);">
-                        <path d="M12 2L19 21L12 17L5 21L12 2Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>
-                    </svg>
-                `;
-                
-                // Place 25 vector indicators across the domain
                 var latSpan = ncrBounds.lat_max - ncrBounds.lat_min;
                 var lonSpan = ncrBounds.lon_max - ncrBounds.lon_min;
                 for (var r_idx = 1; r_idx <= 5; r_idx++) {{
                     for (var c_idx = 1; c_idx <= 5; c_idx++) {{
                         var wLat = ncrBounds.lat_min + (r_idx / 6) * latSpan;
                         var wLon = ncrBounds.lon_min + (c_idx / 6) * lonSpan;
-                        
+                        var arrowSvg = `
+                            <svg class="wind-svg-rot" width="24" height="24" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{windDir + 90}}deg); transition: transform 0.3s ease;">
+                                <path d="M12 2L19 21L12 17L5 21L12 2Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>
+                            </svg>
+                        `;
                         var windIcon = L.divIcon({{
                             html: arrowSvg,
                             className: 'wind-arrow-wrap',
                             iconSize: [24, 24],
                             iconAnchor: [12, 12]
                         }});
-                        
-                        var windMarker = L.marker([wLat, wLon], {{ icon: windIcon, interactive: false }}).addTo(map);
+                        var wm = L.marker([wLat, wLon], {{ icon: windIcon, interactive: false }}).addTo(map);
+                        windMarkers.push(wm);
                     }}
                 }}
             }}
 
-            // 4. Station Markers with Numeric Badges & Radar Rings
+            // 4. Live API Station Markers (Persistent across Live & Future Cursor States)
+            var stationMarkers = [];
+            function buildStationTooltip(st, fObj) {{
+                var isPred = (fObj && fObj.is_forecast);
+                var delta = Math.round(st.cur_pm25 - st.live_pm25);
+                var deltaStr = delta >= 0 ? ('▲ +' + delta) : ('▼ ' + delta);
+                var deltaClr = delta > 0 ? '#dc2626' : '#16a34a';
+                var predLine = isPred
+                    ? `Predicted (${{fObj.short_label}}): <b>${{st.cur_pm25}} µg/m³</b> (${{st.cur_status}}) <span style="color:${{deltaClr}}; font-weight:700;">${{deltaStr}}</span><br>`
+                    : '';
+                return `
+                    <div style="font-family:sans-serif; padding:2px;">
+                        <strong>${{st.name}}</strong><br>
+                        Live API Now: <b>${{st.live_pm25}} µg/m³</b> (${{st.status}})<br>
+                        ${{predLine}}
+                        <span style="font-size:10px; color:#64748b;">Source: ${{st.source || 'CPCB Live API'}}</span>
+                    </div>
+                `;
+            }}
+
             if (showStations) {{
-                stationsData.forEach(function(st) {{
+                stationsData.forEach(function(st, stIdx) {{
                     var isWorst = st.is_worst;
-                    var isTarget = (st.name === selectedStation);
-                    var markerColor = st.pm25 >= 121 ? "#ef4444" : st.pm25 >= 91 ? "#f97316" : "#eab308";
-                    
+                    var markerColor = st.cur_pm25 >= 121 ? "#ef4444" : st.cur_pm25 >= 91 ? "#f97316" : st.cur_pm25 >= 61 ? "#eab308" : "#22c55e";
+
                     var badgeHtml = `
                         <div class="station-pin-container ${{isWorst ? 'worst-station' : ''}}">
                             ${{isWorst ? '<div class="radar-ripple"></div><div class="radar-ripple delayed"></div>' : ''}}
-                            <div class="station-pin-badge" style="background:${{markerColor}};">
-                                <span class="station-pin-val">${{st.pm25}}</span>
+                            <div class="station-pin-badge" id="st-badge-${{stIdx}}" style="background:${{markerColor}};">
+                                <span class="station-pin-val" id="st-val-${{stIdx}}">${{st.cur_pm25}}</span>
                             </div>
                             <div class="station-pin-name">${{st.name}}</div>
                         </div>
@@ -705,24 +912,160 @@ def render_leaflet_fused_map(
                     var marker = L.marker([st.lat, st.lon], {{ icon: pinIcon, zIndexOffset: isWorst ? 1000 : 500 }}).addTo(map);
 
                     marker.on('click', function() {{
+                        var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
                         map.flyTo([st.lat, st.lon], 12, {{ duration: 1.2 }});
-                        hudTitle.innerText = st.name + ' (CPCB Sensor)';
+                        hudTitle.innerText = st.name + ((fObj && fObj.is_forecast) ? (' (' + fObj.short_label + ' Forecast)') : ' (Live Sensor)');
                         hudCoords.innerText = st.lat.toFixed(3) + '°N, ' + st.lon.toFixed(3) + '°E';
-                        hudPm.innerHTML = `<span class="hud-val-tag" style="background:#fee2e2; color:#991b1b;">${{st.pm25}} µg/m³ (${{st.status}})</span>`;
-                        hudAod.innerText = (st.aod || 0.48) + ' (Collocated)';
-                        hudSigma.innerText = 'MAE ' + (st.loso_mae || 24.5) + ' µg/m³';
+                        var cObj = getAqiCat(st.cur_pm25);
+                        var liveNote = (fObj && fObj.is_forecast) ? (' · Live: ' + st.live_pm25) : '';
+                        hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cObj.bg}}; color:${{cObj.text}};">${{st.cur_pm25}} µg/m³ (${{st.cur_status}}${{liveNote}})</span>`;
+                        hudAod.innerText = ((fObj ? fObj.aod : null) || st.aod || 0.48) + ' (Collocated)';
+                        hudSigma.innerText = (fObj && fObj.is_forecast) ? ('± ' + fObj.uncertainty_sigma + ' µg/m³') : ('MAE ' + (st.loso_mae || 24.5) + ' µg/m³');
                         hudSource.innerText = st.source || 'CPCB Official Telemetry';
                     }});
 
-                    var tooltipContent = `
-                        <div style="font-family:sans-serif; padding:2px;">
-                            <strong>${{st.name}}</strong><br>
-                            PM₂.₅: <b>${{st.pm25}} µg/m³</b> (${{st.status}})<br>
-                            <span style="font-size:10px; color:#64748b;">Source: ${{st.source}}</span>
-                        </div>
-                    `;
-                    marker.bindTooltip(tooltipContent, {{ direction: 'top', offset: [0, -16] }});
+                    marker.bindTooltip(buildStationTooltip(st, null), {{ direction: 'top', offset: [0, -16] }});
+                    stationMarkers.push({{ marker: marker, st: st, idx: stIdx }});
                 }});
+            }}
+
+            // 5. Time Prediction Cursor Controller
+            window.setPredictionFrame = function(frameIdx) {{
+                if (!hasPredictionFrames || !predictionFrames[frameIdx]) return;
+                currentFrameIdx = frameIdx;
+                var f = predictionFrames[frameIdx];
+
+                var sliderEl = document.getElementById('tc-slider');
+                if (sliderEl && parseInt(sliderEl.value) !== frameIdx) sliderEl.value = frameIdx;
+
+                // Update cursor bar header
+                var badgeEl = document.getElementById('tc-badge');
+                var timeEl = document.getElementById('tc-time-label');
+                var metEl = document.getElementById('tc-met-label');
+                var pmPillEl = document.getElementById('tc-pm-pill');
+
+                if (f.is_forecast) {{
+                    badgeEl.className = 'tc-badge tc-badge-pred';
+                    badgeEl.innerText = '🔮 PREDICTED';
+                    if (hudDot) {{
+                        hudDot.style.background = '#a78bfa';
+                        hudDot.style.boxShadow = '0 0 8px #a78bfa';
+                    }}
+                }} else {{
+                    badgeEl.className = 'tc-badge tc-badge-live';
+                    badgeEl.innerText = '● LIVE NOW';
+                    if (hudDot) {{
+                        hudDot.style.background = '#10b981';
+                        hudDot.style.boxShadow = '0 0 8px #10b981';
+                    }}
+                }}
+                timeEl.innerText = f.full_label;
+                metEl.innerText = 'Wind ' + f.wind_speed + ' km/h (' + f.wind_direction + '°) · BLH ' + Math.round(f.blh) + ' m';
+
+                var mCat = getAqiCat(f.mean_pm25);
+                pmPillEl.style.background = mCat.bg;
+                pmPillEl.style.color = mCat.text;
+                pmPillEl.innerText = 'Mean ' + f.mean_pm25 + ' µg/m³ · ' + mCat.name;
+
+                // Update tick active state
+                var tickBtns = document.querySelectorAll('.tc-tick-btn');
+                tickBtns.forEach(function(b) {{
+                    b.classList.toggle('active', parseInt(b.getAttribute('data-idx')) === frameIdx);
+                }});
+
+                // Update top-left HUD summary for selected time cursor
+                hudTitle.innerText = f.is_forecast ? ('Delhi-NCR (' + f.short_label + ' Forecast)') : 'Delhi-NCR 1 km Live';
+                hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{f.mean_pm25}} µg/m³ (${{mCat.name}})</span>`;
+                hudAod.innerText = f.aod + ' (CAMS/AOD)';
+                hudSigma.innerText = '± ' + f.uncertainty_sigma + ' µg/m³';
+                hudSource.innerText = f.source;
+
+                // Update all 1 km grid cells
+                var newHeat = [];
+                for (var i = 0; i < gridData.length; i++) {{
+                    var cell = gridData[i];
+                    var pm = f.cell_pm[i] !== undefined ? f.cell_pm[i] : cell.pm25;
+                    var aod = f.cell_aod[i] !== undefined ? f.cell_aod[i] : cell.aod;
+                    var sig = f.cell_sigma[i] !== undefined ? f.cell_sigma[i] : (cell.sigma || 14.2);
+                    var cat = getAqiCat(pm);
+
+                    cell.cur_pm25 = pm;
+                    cell.cur_aod = aod;
+                    cell.cur_sigma = sig;
+                    cell.cur_cat = cat.name;
+                    cell.cur_color = cat.color;
+                    cell.cur_bg = cat.bg;
+                    cell.cur_text = cat.text;
+
+                    if (layerMode === "smooth") {{
+                        newHeat.push([cell.center_lat, cell.center_lon, Math.min(1.0, pm / 235.0)]);
+                    }}
+                    if (gridRects[i]) {{
+                        var rObj = gridRects[i];
+                        var fCol = cat.color;
+                        var fOp = (layerMode === "smooth") ? 0.05 : layerOpacity;
+                        if (layerMode === "aod") {{
+                            fCol = aod > 0.85 ? "#b91c1c" : aod > 0.60 ? "#f97316" : aod > 0.35 ? "#eab308" : "#22c55e";
+                        }} else if (layerMode === "gap_filled") {{
+                            if (!cell.is_gap_filled) {{ fOp = 0.06; }} else {{ fCol = "#ef4444"; fOp = 0.85; }}
+                        }}
+                        rObj.rect.setStyle({{ fillColor: fCol, fillOpacity: fOp }});
+                    }}
+                }}
+                if (heatLayerObj && newHeat.length > 0) {{
+                    heatLayerObj.setLatLngs(newHeat);
+                }}
+
+                // Rotate wind arrows to forecast wind direction
+                var svgs = document.querySelectorAll('.wind-svg-rot');
+                svgs.forEach(function(svg) {{
+                    svg.style.transform = 'rotate(' + (f.wind_direction + 90) + 'deg)';
+                }});
+
+                // Update Live API Station badges with predicted value (while keeping Live Now in tooltip)
+                stationMarkers.forEach(function(sm) {{
+                    var st = sm.st;
+                    var newStPm = (f.station_pm && f.station_pm[sm.idx] !== undefined) ? f.station_pm[sm.idx] : st.live_pm25;
+                    var stCat = getAqiCat(newStPm);
+                    st.cur_pm25 = newStPm;
+                    st.cur_status = stCat.name;
+
+                    var valSpan = document.getElementById('st-val-' + sm.idx);
+                    var badgeDiv = document.getElementById('st-badge-' + sm.idx);
+                    if (valSpan) valSpan.innerText = newStPm;
+                    if (badgeDiv) badgeDiv.style.background = stCat.color;
+                    sm.marker.setTooltipContent(buildStationTooltip(st, f));
+                }});
+            }};
+
+            window.togglePlayCursor = function() {{
+                var btn = document.getElementById('tc-play-btn');
+                if (playTimer) {{
+                    clearInterval(playTimer);
+                    playTimer = null;
+                    if (btn) btn.innerText = '▶';
+                }} else {{
+                    if (btn) btn.innerText = '⏸';
+                    playTimer = setInterval(function() {{
+                        var nextIdx = (currentFrameIdx + 1) % predictionFrames.length;
+                        setPredictionFrame(nextIdx);
+                    }}, 1300);
+                }}
+            }};
+
+            // Build clickable time cursor ticks
+            if (hasPredictionFrames) {{
+                var ticksDiv = document.getElementById('tc-ticks');
+                var tickHtml = '';
+                predictionFrames.forEach(function(fr, idx) {{
+                    // Show compact set of ticks on smaller overview maps
+                    var showTick = {"true" if not is_overview else "false"} || (idx === 0 || fr.offset_h === 3 || fr.offset_h === 6 || fr.offset_h === 12 || fr.offset_h === 24 || fr.offset_h === 48 || fr.offset_h === 72);
+                    if (showTick) {{
+                        tickHtml += `<button class="tc-tick-btn ${{idx === 0 ? 'active' : ''}}" data-idx="${{idx}}" onclick="setPredictionFrame(${{idx}})">${{fr.short_label}}</button>`;
+                    }}
+                }});
+                if (ticksDiv) ticksDiv.innerHTML = tickHtml;
+                setPredictionFrame(0);
             }}
 
             // 5. Active Fire Hotspots (NASA FIRMS)
@@ -740,7 +1083,8 @@ def render_leaflet_fused_map(
     </body>
     </html>
     """
-    components.html(html_code, height=height + 25)
+    total_height = height + (116 if (prediction_frames and len(prediction_frames) > 1) else 16)
+    components.html(html_code, height=total_height)
 
 def render_combined_hotspot_map(
     grid_cells: List[Dict[str, Any]],
@@ -856,4 +1200,4 @@ def render_combined_hotspot_map(
     </body>
     </html>
     """
-    components.html(html_code, height=height + 25)
+    components.html(html_code, height=height + 16)

@@ -12,16 +12,20 @@ def render_overview_metrics(
     most_polluted_val: int = 186,
     most_polluted_status: str = "Very Poor",
     anomaly_days: int = 3,
-    r2_score: float = 0.78
+    r2_score: float = 0.78,
+    date_tag: str = "12 JAN",
+    accuracy_sub: str = "Oct-Dec test · LOSO"
 ):
     col1, col2, col3, col4 = st.columns(4)
+    delta_arrow = "▲" if pct_change >= 0 else "▼"
+    delta_cls = "change-red" if pct_change >= 0 else "change-green"
     
-    # 1. MEAN PM2.5 (12 JAN)
+    # 1. MEAN PM2.5
     with col1:
         c1_html = (
             '<div class="metric-card-wrapper border-accent-orange">'
             '<div class="metric-header">'
-            '<span class="metric-label">MEAN PM₂.₅ (12 JAN)</span>'
+            f'<span class="metric-label">MEAN PM₂.₅ ({date_tag})</span>'
             '<span class="metric-icon">'
             '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">'
             '<path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>'
@@ -31,7 +35,7 @@ def render_overview_metrics(
             '</span>'
             '</div>'
             f'<div class="metric-value">{int(mean_pm25)} <span style="font-size:18px; font-weight:600; color:#334155;">µg/m³</span></div>'
-            f'<div class="metric-subtext change-red">▲ {abs(pct_change):.0f}% vs previous day</div>'
+            f'<div class="metric-subtext {delta_cls}">{delta_arrow} {abs(pct_change):.0f}% vs previous day</div>'
             '</div>'
         )
         st.markdown(c1_html, unsafe_allow_html=True)
@@ -91,7 +95,7 @@ def render_overview_metrics(
             '</span>'
             '</div>'
             f'<div class="metric-value">{r2_score:.2f}</div>'
-            '<div class="metric-subtext">Leave-one-station-out</div>'
+            f'<div class="metric-subtext">{accuracy_sub}</div>'
             '</div>'
         )
         st.markdown(c4_html, unsafe_allow_html=True)
