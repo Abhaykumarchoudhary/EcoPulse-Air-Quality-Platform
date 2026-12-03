@@ -310,6 +310,81 @@ def _fetch_waqi_bounds_stations(token: str) -> Optional[List[Dict[str, Any]]]:
         pass
     return None
 
+
+def _fetch_openaq_v3_stations(api_key: str) -> Optional[List[Dict[str, Any]]]:
+    """Fetches active live PM2.5 ground stations across Delhi-NCR from OpenAQ v3 API."""
+    if not api_key:
+        return None
+    try:
+        headers = {"X-API-Key": api_key}
+        url = "https://api.openaq.org/v3/locations?coordinates=28.6139,77.2090&radius=25000&parameters_id=2&limit=50"
+        r = requests.get(url, headers=headers, timeout=8)
+        if r.status_code != 200:
+            return None
+        locs = r.json().get("results", [])
+        cutoff = (datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(hours=48)).strftime("%Y-%m-%dT%H:%M")
+
+        candidates = []
+        for loc in locs:
+            last_utc = (loc.get("datetimeLast") or {}).get("utc", "")
+            if last_utc < cutoff:
+                continue
+            pm_sids = {
+                s.get("id") for s in loc.get("sensors", [])
+                if (s.get("parameter") or {}).get("name") == "pm25"
+            }
+            if pm_sids and loc.get("coordinates"):
+                candidates.append((loc, pm_sids))
+
+        if not candidates:
+            return None
+
+        def _get_latest(item):
+            loc, pm_sids = item
+            lid = loc.get("id")
+            try:
+                rr = requests.get(f"https://api.openaq.org/v3/locations/{lid}/latest", headers=headers, timeout=5)
+                if rr.status_code != 200:
+                    return None
+                for meas in rr.json().get("results", []):
+                    if meas.get("sensorsId") in pm_sids:
+                        val = float(meas.get("value", 0.0))
+                        if 5.0 <= val <= 900.0:
+                            coords = loc.get("coordinates", {})
+                            st_name = (loc.get("name") or "Delhi Station").split(",")[0].split(" - ")[0].strip()
+                            cat = get_pm25_category(val)
+                            return {
+                                "id": f"openaq_{lid}",
+                                "name": st_name,
+                                "lat": float(coords.get("latitude", 28.61)),
+                                "lon": float(coords.get("longitude", 77.21)),
+                                "pm25": int(round(val)),
+                                "aod": 0.48,
+                                "status": cat["name"],
+                                "source": "OpenAQ v3 Live Sensor",
+                                "is_worst": False,
+                                "anomaly": False,
+                                "loso_mae": 20.0
+                            }
+            except Exception:
+                return None
+            return None
+
+        live_st = []
+        with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
+            for st_res in ex.map(_get_latest, candidates[:24]):
+                if st_res:
+                    live_st.append(st_res)
+
+        if live_st:
+            max_idx = int(np.argmax([s["pm25"] for s in live_st]))
+            live_st[max_idx]["is_worst"] = True
+            return live_st
+    except Exception:
+        pass
+    return None
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_live_station_readings(
     openaq_api_key: Optional[str] = None,
@@ -319,9 +394,10 @@ def fetch_live_station_readings(
     """
     Fetches real-time sensor readings for monitoring stations across Delhi-NCR.
     Priority order:
-    1. Live API mode (or force_live_api=True): Real-time official CPCB hardware telemetry via WAQI API
-    2. Secondary Live API fallback: Open-Meteo multi-coordinate station telemetry
-    3. Benchmark mode (when force_live_api=False): Local CSVs if present, else Open-Meteo
+    1. Live API mode (or force_live_api=True): Official CPCB telemetry via WAQI API
+    2. Secondary Live API: OpenAQ v3 live Delhi stations (OPENAQ_API_KEY)
+    3. Benchmark mode (when force_live_api=False): Local CSVs if present
+    4. Fallback: Open-Meteo multi-coordinate telemetry
     """
     load_env_credentials()
     data_mode = st.session_state.get("data_mode", "Live") if hasattr(st, "session_state") else "Live"
@@ -339,6 +415,18 @@ def fetch_live_station_readings(
             waqi_stations = _fetch_waqi_bounds_stations(active_waqi_token)
             if waqi_stations:
                 return waqi_stations
+
+        # 2. Secondary live hardware network via OpenAQ v3
+        active_openaq_key = (
+            openaq_api_key or
+            (st.session_state.get("openaq_key") if hasattr(st, "session_state") else None) or
+            os.environ.get("OPENAQ_API_KEY") or
+            ""
+        ).strip()
+        if active_openaq_key:
+            oaq_stations = _fetch_openaq_v3_stations(active_openaq_key)
+            if oaq_stations:
+                return oaq_stations
 
     # 2. In Benchmark mode (when not forced to live APIs), load local raw CPCB CSV files
     if not force_live_api:
@@ -899,6 +987,10 @@ def fetch_live_telemetry_bundle() -> Dict[str, Any]:
         (st.session_state.get("waqi_token") if hasattr(st, "session_state") else None) or
         os.environ.get("WAQI_API_TOKEN") or ""
     ).strip()
+    openaq_tok = (
+        (st.session_state.get("openaq_key") if hasattr(st, "session_state") else None) or
+        os.environ.get("OPENAQ_API_KEY") or ""
+    ).strip()
     firms_k = (
         (st.session_state.get("firms_key") if hasattr(st, "session_state") else None) or
         os.environ.get("NASA_FIRMS_MAP_KEY") or ""
@@ -911,7 +1003,7 @@ def fetch_live_telemetry_bundle() -> Dict[str, Any]:
     with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
         f_aq = ex.submit(fetch_live_delhi_air_quality)
         f_wx = ex.submit(fetch_live_delhi_weather)
-        f_st = ex.submit(fetch_live_station_readings, None, waqi_tok, True)
+        f_st = ex.submit(fetch_live_station_readings, openaq_tok, waqi_tok, True)
         f_fr = ex.submit(fetch_live_satellite_fires, firms_k)
         f_tr = ex.submit(fetch_delhi_traffic_congestion, tomtom_k)
 

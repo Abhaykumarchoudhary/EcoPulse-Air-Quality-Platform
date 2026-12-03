@@ -12,7 +12,53 @@ from data.live_api import (
     generate_live_grid,
     build_map_prediction_frames
 )
-from config import AVAILABLE_DATES
+from config import AVAILABLE_DATES, AREA_PRESETS, DELHI_CENTER
+
+
+def _match_station_record(target_name: str, stations: list):
+    """Find a station dict matching target_name by exact, substring, or token overlap."""
+    if not target_name or target_name == "All stations" or not stations:
+        return None
+    t = target_name.strip().lower()
+    for s in stations:
+        if s["name"].strip().lower() == t:
+            return s
+    for s in stations:
+        sn = s["name"].strip().lower()
+        if t in sn or sn in t:
+            return s
+    t_tokens = {tok for tok in t.replace(",", " ").replace("-", " ").split() if len(tok) >= 3}
+    if t_tokens:
+        best = None
+        best_score = 0
+        for s in stations:
+            sn_tokens = {tok for tok in s["name"].lower().replace(",", " ").replace("-", " ").split() if len(tok) >= 3}
+            score = len(t_tokens & sn_tokens)
+            if score > best_score:
+                best_score = score
+                best = s
+        if best_score > 0:
+            return best
+    return None
+
+
+def resolve_map_focus(stations: list, filter_area: str = "All Delhi-NCR", focus_station: str = None):
+    """Return (center_latlon, zoom, canonical_station_name) from Area & Station filters."""
+    init_center = DELHI_CENTER
+    init_zoom = 10
+    if filter_area in AREA_PRESETS:
+        init_center = AREA_PRESETS[filter_area]["center"]
+        init_zoom = AREA_PRESETS[filter_area]["zoom"]
+
+    matched_station = _match_station_record(focus_station, stations) if focus_station else None
+    if matched_station:
+        init_center = [matched_station["lat"], matched_station["lon"]]
+        init_zoom = 13
+        focus_station = matched_station["name"]
+    elif focus_station == "All stations":
+        focus_station = None
+    return init_center, init_zoom, focus_station
+
 
 def render_fused_map_view():
     # Always keep ground stations, air quality & weather synced concurrently with Live APIs
@@ -26,8 +72,37 @@ def render_fused_map_view():
     active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
     prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
 
-    sorted_st = sorted(stations, key=lambda s: s["pm25"], reverse=True)
+    filter_area = st.session_state.get("filter_area", "All Delhi-NCR")
+    filter_station = st.session_state.get("filter_station", "All stations")
+
+    if st.session_state.get("_last_sidebar_station") != filter_station:
+        st.session_state["_last_sidebar_station"] = filter_station
+        st.session_state["selected_station"] = None if filter_station == "All stations" else filter_station
+
+    if "selected_station" not in st.session_state:
+        st.session_state["selected_station"] = None
+
+    area_subtitle = ""
+    display_pool = stations
+    if filter_area in AREA_PRESETS and filter_area != "All Delhi-NCR":
+        bbox = AREA_PRESETS[filter_area]
+        area_matches = [
+            s for s in stations
+            if bbox["lat_min"] <= s["lat"] <= bbox["lat_max"]
+            and bbox["lon_min"] <= s["lon"] <= bbox["lon_max"]
+        ]
+        if len(area_matches) >= 2:
+            display_pool = area_matches
+            area_subtitle = f"Filtered: {filter_area} ({len(area_matches)} stations)"
+        else:
+            area_subtitle = f"Region: {filter_area} (showing NCR top stations)"
+
+    sorted_st = sorted(display_pool, key=lambda s: s["pm25"], reverse=True)
     top_stations = sorted_st[:6]
+
+    init_center, init_zoom, focus_station = resolve_map_focus(
+        stations, filter_area=filter_area, focus_station=st.session_state.get("selected_station")
+    )
     
     # Build real CSV export data from 1,024 active grid cells
     import pandas as pd
@@ -146,15 +221,17 @@ def render_fused_map_view():
         st.session_state["basemap_theme"] = basemap
 
         # Most Polluted Stations Card
-        st.markdown("""
+        sub_html = f"<div style='font-size:11px; color:#64748b; margin-top:2px;'>{area_subtitle}</div>" if area_subtitle else ""
+        st.markdown(f"""
         <div class="content-box-card" style="padding: 16px; margin-top: 14px;">
-            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 12px;">Most polluted stations</div>
+            <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 4px;">Most polluted stations</div>
+            {sub_html}
         </div>
         """, unsafe_allow_html=True)
         
         for idx, st_item in enumerate(top_stations, 1):
             dot_color = "#ef4444" if st_item["pm25"] >= 121 else "#f97316"
-            is_active = (st_item["name"] == st.session_state["selected_station"])
+            is_active = (focus_station is not None and st_item["name"] == focus_station)
             active_bg = "background: #f1f5f9; font-weight:700;" if is_active else ""
             
             c_label, c_btn = st.columns([8, 2])
@@ -245,7 +322,7 @@ def render_fused_map_view():
             show_anomalies=st.session_state["show_anomalies"],
             opacity=st.session_state["map_opacity"] / 100.0,
             basemap_theme=active_basemap_code,
-            selected_station_name=st.session_state["selected_station"],
+            selected_station_name=focus_station,
             height=560,
             is_overview=False,
             stations=stations,
@@ -253,7 +330,9 @@ def render_fused_map_view():
             show_wind=st.session_state["show_wind"],
             fire_hotspots=fires,
             show_fires=st.session_state["show_fires"],
-            prediction_frames=prediction_frames
+            prediction_frames=prediction_frames,
+            initial_center=init_center,
+            initial_zoom=init_zoom
         )
 
     # Bottom Bar: CSV Export Action

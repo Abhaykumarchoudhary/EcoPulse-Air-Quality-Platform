@@ -34,7 +34,9 @@ def render_leaflet_fused_map(
     show_wind: bool = False,
     fire_hotspots: Optional[List[Dict[str, Any]]] = None,
     show_fires: bool = False,
-    prediction_frames: Optional[List[Dict[str, Any]]] = None
+    prediction_frames: Optional[List[Dict[str, Any]]] = None,
+    initial_center: Optional[List[float]] = None,
+    initial_zoom: int = 10
 ):
     """
     Renders ultra-high quality Leaflet map with Retina basemaps, dual discrete/smooth modes,
@@ -639,13 +641,15 @@ def render_leaflet_fused_map(
         </svg>
 
         <script>
-            var center = {DELHI_CENTER};
+            var center = {initial_center or DELHI_CENTER};
+            var initZoom = {int(initial_zoom)};
             var map = L.map('map', {{
                 center: center,
-                zoom: 10,
+                zoom: initZoom,
                 zoomControl: true,
                 attributionControl: false
             }});
+            document.getElementById('zoom-label').innerText = 'Delhi · Zoom ' + initZoom;
 
             map.on('zoomend', function() {{
                 document.getElementById('zoom-label').innerText = 'Delhi · Zoom ' + map.getZoom();
@@ -890,12 +894,15 @@ def render_leaflet_fused_map(
             if (showStations) {{
                 stationsData.forEach(function(st, stIdx) {{
                     var isWorst = st.is_worst;
+                    var isTarget = (selectedStation && selectedStation !== "None" && selectedStation !== "All stations" &&
+                        (st.name.toLowerCase() === selectedStation.toLowerCase() || st.name.toLowerCase().indexOf(selectedStation.toLowerCase()) !== -1));
                     var markerColor = st.cur_pm25 >= 121 ? "#ef4444" : st.cur_pm25 >= 91 ? "#f97316" : st.cur_pm25 >= 61 ? "#eab308" : "#22c55e";
+                    var ringStyle = isTarget ? "box-shadow: 0 0 0 4px #38bdf8, 0 4px 12px rgba(0,0,0,0.45); transform: scale(1.15);" : "";
 
                     var badgeHtml = `
                         <div class="station-pin-container ${{isWorst ? 'worst-station' : ''}}">
                             ${{isWorst ? '<div class="radar-ripple"></div><div class="radar-ripple delayed"></div>' : ''}}
-                            <div class="station-pin-badge" id="st-badge-${{stIdx}}" style="background:${{markerColor}};">
+                            <div class="station-pin-badge" id="st-badge-${{stIdx}}" style="background:${{markerColor}}; ${{ringStyle}}">
                                 <span class="station-pin-val" id="st-val-${{stIdx}}">${{st.cur_pm25}}</span>
                             </div>
                             <div class="station-pin-name">${{st.name}}</div>
@@ -909,7 +916,7 @@ def render_leaflet_fused_map(
                         iconAnchor: [18, 22]
                     }});
 
-                    var marker = L.marker([st.lat, st.lon], {{ icon: pinIcon, zIndexOffset: isWorst ? 1000 : 500 }}).addTo(map);
+                    var marker = L.marker([st.lat, st.lon], {{ icon: pinIcon, zIndexOffset: isTarget ? 1200 : (isWorst ? 1000 : 500) }}).addTo(map);
 
                     marker.on('click', function() {{
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;

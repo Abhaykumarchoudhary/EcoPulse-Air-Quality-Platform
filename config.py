@@ -16,6 +16,17 @@ NCR_BOUNDS = {
     "lon_max": 77.38,
 }
 
+# Regional sub-domain presets matching Sidebar "Area" filter
+AREA_PRESETS = {
+    "All Delhi-NCR": {"center": [28.6139, 77.2090], "zoom": 10, "lat_min": 28.35, "lat_max": 28.90, "lon_min": 76.85, "lon_max": 77.55},
+    "Central Delhi": {"center": [28.6304, 77.2177], "zoom": 12, "lat_min": 28.59, "lat_max": 28.67, "lon_min": 77.17, "lon_max": 77.26},
+    "East Delhi":    {"center": [28.6508, 77.3152], "zoom": 12, "lat_min": 28.59, "lat_max": 28.72, "lon_min": 77.26, "lon_max": 77.38},
+    "North Delhi":   {"center": [28.7330, 77.1720], "zoom": 12, "lat_min": 28.68, "lat_max": 28.86, "lon_min": 77.08, "lon_max": 77.26},
+    "South Delhi":   {"center": [28.5450, 77.2050], "zoom": 12, "lat_min": 28.46, "lat_max": 28.60, "lon_min": 77.11, "lon_max": 77.31},
+    "Noida":         {"center": [28.5898, 77.3400], "zoom": 12, "lat_min": 28.47, "lat_max": 28.66, "lon_min": 77.29, "lon_max": 77.49},
+    "Gurugram":      {"center": [28.4501, 77.0667], "zoom": 12, "lat_min": 28.35, "lat_max": 28.52, "lon_min": 76.92, "lon_max": 77.16},
+}
+
 # CPCB PM2.5 standard categories and color hex codes
 # Matches standard air quality bands
 AQI_CATEGORIES = [

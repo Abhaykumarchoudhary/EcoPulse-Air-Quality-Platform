@@ -19,6 +19,7 @@ from data.live_api import (
     fetch_live_telemetry_bundle,
     generate_live_grid
 )
+from views.air_quality.fused_map import resolve_map_focus
 import datetime
 import numpy as np
 
@@ -117,6 +118,13 @@ def render_overview_page():
             )
             
             # Leaflet Grid Map (Clean view without covering popups initially)
+            ov_filter_area = st.session_state.get("filter_area", "All Delhi-NCR")
+            ov_filter_station = st.session_state.get("filter_station", "All stations")
+            ov_center, ov_zoom, ov_selected = resolve_map_focus(
+                stations,
+                filter_area=ov_filter_area,
+                focus_station=None if ov_filter_station == "All stations" else ov_filter_station,
+            )
             render_leaflet_fused_map(
                 grid_cells=active_grid,
                 active_layer="fused",
@@ -124,12 +132,14 @@ def render_overview_page():
                 show_anomalies=True,
                 opacity=0.60,
                 basemap_theme="streets",
-                selected_station_name=None,
+                selected_station_name=ov_selected,
                 height=350,
                 is_overview=True,
                 stations=stations,
                 wind_data=weather if is_live else {"wind_speed": 5.4, "wind_direction": 290},
-                show_wind=True
+                show_wind=True,
+                initial_center=ov_center,
+                initial_zoom=ov_zoom,
             )
             
             # 'Open full map →' button inside the map container at bottom right

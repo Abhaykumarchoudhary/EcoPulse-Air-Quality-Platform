@@ -101,11 +101,11 @@ def render_sidebar():
                 has_tomtom = bool(st.session_state.get("tomtom_key") or os.environ.get("TOMTOM_API_KEY"))
                 has_ogd = bool(os.environ.get("DATA_GOV_IN_API_KEY"))
 
-                waqi_badge = '<span style="color:#34d399;">✓ Live Active (23 CPCB Stations)</span>' if has_waqi else '<span style="color:#94a3b8;">Not set</span>'
-                firms_badge = '<span style="color:#34d399;">✓ Live Active (VIIRS Satellites)</span>' if has_firms else '<span style="color:#94a3b8;">Reference Mode</span>'
-                openaq_badge = '<span style="color:#34d399;">✓ Connected (.env)</span>' if has_openaq else '<span style="color:#94a3b8;">Optional</span>'
-                tomtom_badge = '<span style="color:#34d399;">✓ Connected (.env)</span>' if has_tomtom else '<span style="color:#94a3b8;">Corridor Model</span>'
-                ogd_badge = '<span style="color:#34d399;">✓ Connected (.env)</span>' if has_ogd else '<span style="color:#94a3b8;">Fallback</span>'
+                waqi_badge = '<span style="color:#34d399;">✓ Live Active (CPCB WAQI)</span>' if has_waqi else '<span style="color:#94a3b8;">Not set</span>'
+                firms_badge = '<span style="color:#34d399;">✓ Live Active (VIIRS NRT)</span>' if has_firms else '<span style="color:#94a3b8;">Reference Mode</span>'
+                openaq_badge = '<span style="color:#34d399;">✓ Live v3 Fallback Ready</span>' if has_openaq else '<span style="color:#94a3b8;">Optional</span>'
+                tomtom_badge = '<span style="color:#fbbf24;">⚠ Key Auth/Corridor Model</span>' if has_tomtom else '<span style="color:#94a3b8;">Corridor Model</span>'
+                ogd_badge = '<span style="color:#94a3b8;">Key Set (Optional)</span>' if has_ogd else '<span style="color:#94a3b8;">Fallback</span>'
 
                 st.markdown(f"""
                 <div style="font-size:11px; color:#cbd5e1; line-height:1.6; margin-bottom: 8px;">
