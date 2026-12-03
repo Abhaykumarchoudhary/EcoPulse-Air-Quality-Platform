@@ -7,9 +7,22 @@ and multi-week observed vs predicted series with anomaly flags.
 import os
 import json
 import datetime
+import joblib
 import numpy as np
+import streamlit as st
 from typing import Dict, List, Any, Optional
 from config import DELHI_CENTER, get_pm25_category
+
+
+@st.cache_resource(show_spinner=False)
+def _load_forecast_model(hours: int):
+    model_path = os.path.join("models", f"forecast_{hours}h.joblib")
+    if os.path.exists(model_path):
+        try:
+            return joblib.load(model_path)
+        except Exception:
+            return None
+    return None
 
 # 7-day past observed + 3-day forecast data for All Delhi-NCR (Mean)
 # Reference Date: 12 Jan 2025 (Today)
@@ -210,13 +223,12 @@ def predict_hourly_horizons(
 
     predictions = []
     for h in [1, 3, 6, 12, 24]:
-        model_path = os.path.join("models", f"forecast_{h}h.joblib")
         h_key = f"+{h}h"
         h_meta = horizon_metrics.get(h_key, {})
+        fc_model = _load_forecast_model(h)
 
-        if os.path.exists(model_path):
+        if fc_model is not None:
             try:
-                fc_model = joblib.load(model_path)
                 tree_raw = np.array([tree.predict(X_row)[0] for tree in fc_model.estimators_])
                 tree_preds = np.clip(pm_t + tree_raw, 5.0, 900.0) if target_mode == "delta" else np.clip(tree_raw, 5.0, 900.0)
                 pred_val = round(float(np.mean(tree_preds)), 1)

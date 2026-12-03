@@ -6,31 +6,35 @@ and AOD-free model (`models/rf_pm25_gapfill.joblib`) on 1 km geospatial coordina
 import os
 import joblib
 import numpy as np
+import streamlit as st
 from typing import List, Dict, Any, Optional
 from config import NCR_BOUNDS, get_pm25_category
 from data.stations import STATIONS
 
-FUSION_MODEL_PATH = os.path.join("models", "rf_pm25_fusion.joblib")
+XGB_FUSION_MODEL_PATH = os.path.join("models", "xgb_pm25_fusion.joblib")
+RF_FUSION_MODEL_PATH = os.path.join("models", "rf_pm25_fusion.joblib")
 GAPFILL_MODEL_PATH = os.path.join("models", "rf_pm25_gapfill.joblib")
 
-_fusion_model = None
-_gapfill_model = None
-
+@st.cache_resource(show_spinner=False)
 def _get_models():
-    global _fusion_model, _gapfill_model
-    if _fusion_model is None and os.path.exists(FUSION_MODEL_PATH):
+    """Loads & caches primary XGBoost fusion model (1.38 MB, R²=0.973) with RF fallback + Gap-fill model."""
+    fusion_model = None
+    for path in (XGB_FUSION_MODEL_PATH, RF_FUSION_MODEL_PATH):
+        if os.path.exists(path):
+            try:
+                fusion_model = joblib.load(path)
+                break
+            except Exception:
+                fusion_model = None
+
+    gapfill_model = None
+    if os.path.exists(GAPFILL_MODEL_PATH):
         try:
-            _fusion_model = joblib.load(FUSION_MODEL_PATH)
+            gapfill_model = joblib.load(GAPFILL_MODEL_PATH)
         except Exception:
-            _fusion_model = None
-            
-    if _gapfill_model is None and os.path.exists(GAPFILL_MODEL_PATH):
-        try:
-            _gapfill_model = joblib.load(GAPFILL_MODEL_PATH)
-        except Exception:
-            _gapfill_model = None
-            
-    return _fusion_model, _gapfill_model
+            gapfill_model = None
+
+    return fusion_model, gapfill_model
 
 def generate_ncr_grid(rows: int = 32, cols: int = 32, seed: int = 42) -> List[Dict[str, Any]]:
     """

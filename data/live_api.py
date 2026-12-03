@@ -138,6 +138,7 @@ import os
 import csv
 import glob
 import copy
+import concurrent.futures
 import pandas as pd
 
 def load_env_credentials():
@@ -612,31 +613,46 @@ def fetch_delhi_traffic_congestion(tomtom_key: Optional[str] = None) -> Dict[str
     results = []
     is_live_tomtom = False
 
-    # Attempt live TomTom query if key present
+    # Attempt live TomTom query if key present (short-circuit immediately on auth errors)
     if active_key:
-        for c in corridors:
-            try:
-                url = f"https://api.tomtom.com/traffic/services/4/flowSegmentData/relative0/10/json?point={c['lat']},{c['lon']}&key={active_key}"
-                r = requests.get(url, timeout=3)
-                if r.status_code == 200:
-                    flow = r.json().get("flowSegmentData", {})
-                    curr_spd = round(float(flow.get("currentSpeed", c["free_speed"])), 1)
-                    ff_spd = round(float(flow.get("freeFlowSpeed", c["free_speed"])), 1)
+        try:
+            first_c = corridors[0]
+            first_url = f"https://api.tomtom.com/traffic/services/4/flowSegmentData/relative0/10/json?point={first_c['lat']},{first_c['lon']}&key={active_key}"
+            r0 = requests.get(first_url, timeout=2.5)
+            if r0.status_code == 200:
+                def _parse_corridor(c_item, resp_json):
+                    flow = resp_json.get("flowSegmentData", {})
+                    curr_spd = round(float(flow.get("currentSpeed", c_item["free_speed"])), 1)
+                    ff_spd = round(float(flow.get("freeFlowSpeed", c_item["free_speed"])), 1)
                     curr_tt = float(flow.get("currentTravelTime", 100))
                     ff_tt = float(flow.get("freeFlowTravelTime", 100))
                     delay_pct = round(max(0.0, (curr_tt - ff_tt) / max(ff_tt, 1.0) * 100.0), 1)
-                    results.append({
-                        "name": c["name"],
-                        "lat": c["lat"],
-                        "lon": c["lon"],
+                    return {
+                        "name": c_item["name"],
+                        "lat": c_item["lat"],
+                        "lon": c_item["lon"],
                         "current_speed": curr_spd,
                         "free_flow_speed": ff_spd,
                         "delay_pct": delay_pct,
                         "source": "TomTom Live Traffic"
-                    })
-                    is_live_tomtom = True
-            except Exception:
-                pass
+                    }
+
+                results.append(_parse_corridor(first_c, r0.json()))
+                is_live_tomtom = True
+
+                def _fetch_rest(c_item):
+                    u = f"https://api.tomtom.com/traffic/services/4/flowSegmentData/relative0/10/json?point={c_item['lat']},{c_item['lon']}&key={active_key}"
+                    rr = requests.get(u, timeout=2.5)
+                    if rr.status_code == 200:
+                        return _parse_corridor(c_item, rr.json())
+                    return None
+
+                with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+                    for item in ex.map(_fetch_rest, corridors[1:]):
+                        if item:
+                            results.append(item)
+        except Exception:
+            pass
 
     # If TomTom call was not fully successful, apply dynamic time-of-day traffic model for Delhi
     if len(results) < len(corridors):
@@ -871,5 +887,40 @@ def build_map_prediction_frames(
         })
 
     return frames
+
+
+def fetch_live_telemetry_bundle() -> Dict[str, Any]:
+    """
+    Fetches live AQ, Weather, Ground Stations, FIRMS Fires, and Traffic concurrently
+    to eliminate sequential API waterfall latency on Overview and Fused Map.
+    """
+    load_env_credentials()
+    waqi_tok = (
+        (st.session_state.get("waqi_token") if hasattr(st, "session_state") else None) or
+        os.environ.get("WAQI_API_TOKEN") or ""
+    ).strip()
+    firms_k = (
+        (st.session_state.get("firms_key") if hasattr(st, "session_state") else None) or
+        os.environ.get("NASA_FIRMS_MAP_KEY") or ""
+    ).strip()
+    tomtom_k = (
+        (st.session_state.get("tomtom_key") if hasattr(st, "session_state") else None) or
+        os.environ.get("TOMTOM_API_KEY") or ""
+    ).strip()
+
+    with concurrent.futures.ThreadPoolExecutor(max_workers=5) as ex:
+        f_aq = ex.submit(fetch_live_delhi_air_quality)
+        f_wx = ex.submit(fetch_live_delhi_weather)
+        f_st = ex.submit(fetch_live_station_readings, None, waqi_tok, True)
+        f_fr = ex.submit(fetch_live_satellite_fires, firms_k)
+        f_tr = ex.submit(fetch_delhi_traffic_congestion, tomtom_k)
+
+        return {
+            "aq": f_aq.result(),
+            "weather": f_wx.result(),
+            "stations": f_st.result(),
+            "fires": f_fr.result(),
+            "traffic": f_tr.result(),
+        }
 
 

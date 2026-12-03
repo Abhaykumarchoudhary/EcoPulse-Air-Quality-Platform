@@ -14,12 +14,9 @@ from data.grid import DEFAULT_GRID, get_grid_stats
 from data.anomalies import get_anomaly_count_month
 from data.model_metrics import BEST_MODEL_NAME, MODEL_COMPARISON
 from data.live_api import (
-    fetch_live_delhi_air_quality,
-    fetch_live_delhi_weather,
     fetch_live_station_readings,
     fetch_live_forecast_data,
-    fetch_live_satellite_fires,
-    fetch_delhi_traffic_congestion,
+    fetch_live_telemetry_bundle,
     generate_live_grid
 )
 import datetime
@@ -29,9 +26,12 @@ def render_overview_page():
     is_live = (st.session_state.get("data_mode", "Live") == "Live")
     
     if is_live:
-        aq = fetch_live_delhi_air_quality()
-        weather = fetch_live_delhi_weather()
-        stations = fetch_live_station_readings(force_live_api=True)
+        bundle = fetch_live_telemetry_bundle()
+        aq = bundle["aq"]
+        weather = bundle["weather"]
+        stations = bundle["stations"]
+        fires = bundle["fires"]
+        traffic = bundle["traffic"]
         active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
         
         now = datetime.datetime.now()
@@ -188,8 +188,6 @@ def render_overview_page():
         if is_live and aq and weather:
             try:
                 from train_model import generate_environmental_insight
-                fires = fetch_live_satellite_fires()
-                traffic = fetch_delhi_traffic_congestion()
                 delay_pct = float(traffic.get("avg_delay_pct", 0.0)) if traffic else 0.0
                 traffic_lvl = "heavy" if delay_pct >= 40.0 else ("moderate" if delay_pct >= 20.0 else "normal")
                 insight_text = generate_environmental_insight(

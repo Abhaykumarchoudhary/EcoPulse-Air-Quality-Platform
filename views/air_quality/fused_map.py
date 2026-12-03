@@ -8,25 +8,21 @@ from components.map_view import render_leaflet_fused_map
 from data.grid import DEFAULT_GRID
 from data.stations import get_most_polluted_stations, STATIONS
 from data.live_api import (
-    fetch_live_delhi_air_quality,
-    fetch_live_delhi_weather,
-    fetch_live_station_readings,
-    fetch_live_satellite_fires,
-    fetch_delhi_traffic_congestion,
+    fetch_live_telemetry_bundle,
     generate_live_grid,
     build_map_prediction_frames
 )
 from config import AVAILABLE_DATES
 
 def render_fused_map_view():
-    fires = fetch_live_satellite_fires()
-    traffic = fetch_delhi_traffic_congestion()
-
-    # Always keep ground stations, air quality & weather synced with Live APIs
+    # Always keep ground stations, air quality & weather synced concurrently with Live APIs
     # so the interactive map cursor smoothly predicts future PM2.5 (+1h to +72h).
-    aq = fetch_live_delhi_air_quality()
-    weather = fetch_live_delhi_weather()
-    stations = fetch_live_station_readings(force_live_api=True)
+    bundle = fetch_live_telemetry_bundle()
+    fires = bundle["fires"]
+    traffic = bundle["traffic"]
+    aq = bundle["aq"]
+    weather = bundle["weather"]
+    stations = bundle["stations"]
     active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
     prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
 
