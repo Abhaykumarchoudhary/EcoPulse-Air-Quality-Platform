@@ -30,7 +30,7 @@ def render_combined_insights_page():
     # Top Alert Banner (Wireframe 4)
     st.markdown("""
     <div class="alert-banner-amber">
-        <span>Correlation is indicative, not causal. Emissions data is monthly and coarse.</span>
+        <span>Indicative co-variance only — correlation does not establish chemical causality. Emissions are monthly NCT Delhi totals (Climate TRACE v5.11.0, CO₂e 100-yr).</span>
     </div>
     """, unsafe_allow_html=True)
     

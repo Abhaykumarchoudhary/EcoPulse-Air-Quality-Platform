@@ -1,207 +1,191 @@
 # EcoPulse: Satellite-Fused Air Quality and Carbon Intelligence Platform
-## Technical Architecture & Engineering Evaluation Report
+## Technical Architecture, Scientific Audit & Engineering Evaluation Report
 
-**Document Reference:** ECOPULSE-TECH-2025-V2.1  
+**Document Reference:** ECOPULSE-TECH-2026-V3.0  
 **Project:** Final Year Project (FYP) / Capstone Engineering  
 **Lead Author & Engineer:** Abhay Kumar Choudhary & Research Team  
-**Focus Region:** National Capital Region (Delhi-NCR), India (28.42°N – 28.84°N, 76.95°E – 77.38°E)  
-**System Repository:** [https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform](https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform)  
-**Live Platform:** [https://abhaykumarchoudhary.github.io/EcoPulse-Air-Quality-Platform/](https://abhaykumarchoudhary.github.io/EcoPulse-Air-Quality-Platform/)  
+**Study Domain (Spatial Grid):** Urban Delhi Core (28.42°N – 28.84°N, 76.95°E – 77.38°E; ~46.7 km × 42.1 km ≈ 1,965 km², discretized into 32 × 32 = 1,024 prediction cells at ~1.46 km × 1.32 km spacing)  
+**Carbon Inventory Scope:** NCT of Delhi (GADM `IND.25_1`), Jan 2021 – Jul 2026  
+**System Repository:** https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform
 
 ---
 
-## 1. Executive Summary & Problem Formulation
+## 1. Executive Summary & Scientific Scope
 
-Air pollution in the National Capital Region (Delhi-NCR) consistently reaches severe and hazardous thresholds during winter months, characterized by dangerous concentrations of fine particulate matter ($PM_{2.5}$). However, existing monitoring and mitigation frameworks suffer from fundamental structural limitations:
+Urban air quality monitoring in Delhi faces four core engineering challenges:
+1. **Station Sparsity & Spatial Gaps:** Continuous Ambient Air Quality Monitoring Stations (DPCC / CPCB / IITM) give accurate point measurements, yet leave neighborhood micro-environments between monitors unmeasured.
+2. **Columnar vs. Breathable Air Disconnect:** Satellite and reanalysis Aerosol Optical Depth (`AOD`) measures column-integrated light extinction rather than surface-level $\text{PM}_{2.5}$. Translating `AOD` into ground $\text{PM}_{2.5}$ requires boundary-layer depth (`BLH`), relative humidity (`RH`), wind advection, and temporal context.
+3. **Optical Cloud/Haze Missingness:** Satellite optical retrievals (`MODIS MCD19A2`) frequently drop out during winter fog, cloud cover, and intense haze—requiring an AOD-free fallback model (`rf_pm25_gapfill.joblib`).
+4. **Siloed Air Quality & Carbon Inventories:** Greenhouse gas inventories (`Climate TRACE`) are typically analyzed independently from ambient $\text{PM}_{2.5}$ trends.
 
-1. **Ground Station Spatial Sparsity:** Continuous Ambient Air Quality Monitoring Stations (CAAQMS) operated by the Central Pollution Control Board (CPCB) and DPCC offer accurate point measurements, but are sparse (fewer than 45 stations covering an area over 55,000 km²), leaving massive suburban, industrial, and peri-urban populations unmonitored.
-2. **Columnar vs. Ground-Level Disconnect:** Satellite remote sensing instruments (e.g., MODIS MAIAC $MCD19A2$) provide continuous 1 km spatial Aerosol Optical Depth ($AOD$), but measure the integrated vertical extinction of light across the entire atmospheric column rather than breathable ground-level concentrations.
-3. **Frequent Cloud/Haze Missingness:** Satellite optical sensors cannot penetrate cloud cover, dense fog, or extreme smog, creating severe data gaps during the most polluted winter episodes (up to 40%–60% data loss).
-4. **Isolated Air Quality & Carbon Analytics:** Emission inventories (e.g., Climate TRACE, EDGAR) are typically analyzed independently from air quality observations, obscuring sector-level source attributions.
-
-**EcoPulse** solves this challenge by implementing an end-to-end geospatial machine learning platform that:
-- Fuses satellite $AOD$, real hourly DPCC ground monitoring observations, and high-resolution meteorology into a continuous, validated **1 km daily $PM_{2.5}$ surface grid (1,024 cells)** across Delhi-NCR.
-- Deploys an automated **two-stage Random Forest architecture** with a primary fusion model and an AOD-free model for seamless cloud gap-filling.
-- Identifies pollution spikes using **residual-based dynamic anomaly detection ($>2.5\sigma$)**.
-- Correlates multi-sector greenhouse gas emissions with ground air quality and provides an interactive **meteorological scenario sensitivity simulator**.
-
----
-
-## 2. Atmospheric Physics & Mathematical Formulation
-
-### 2.1 Satellite AOD to Ground-Level $PM_{2.5}$ Transformation
-Aerosol Optical Depth ($AOD$, $\tau$) represents the vertically integrated aerosol extinction coefficient $\alpha_{ext}(z)$:
-
-$$\tau = \int_{0}^{\infty} \alpha_{ext}(z)\, dz$$
-
-Ground-level mass concentration ($PM_{2.5}$) is physically linked to $AOD$ through boundary-layer dynamics and relative humidity hygroscopic swelling:
-
-$$PM_{2.5} = \frac{\tau}{PBLH} \cdot \frac{1}{f(RH)} \cdot \left(\frac{\rho_{dry}}{\eta_{ext}}\right)$$
-
-Where:
-- $PBLH$ ($\text{BLH}$): Planetary Boundary Layer Height (meters). A compressed nocturnal or winter boundary layer confines aerosols close to the ground, dramatically inflating surface concentrations even for constant columnar aerosol mass.
-- $f(RH)$: Aerosol hygroscopic growth factor, modelled as $f(RH) = (1 - RH)^{-\gamma}$, accounting for particle size expansion and optical scattering inflation under humid Delhi winter conditions.
-- $\eta_{ext}$: Mass extinction efficiency of ambient particles ($\text{m}^2/\text{g}$).
-
-### 2.2 Meteorological Advection & Vector Decomposition
-Horizontal transport and dispersion depend on wind velocity vectors. Raw wind speed ($V$) and direction in degrees ($\theta$) are decomposed into orthogonal Cartesian components:
-
-$$U = -V \cdot \sin\left(\frac{\pi \cdot \theta}{180}\right) \quad (\text{Zonal: West-to-East})$$
-$$V = -V \cdot \cos\left(\frac{\pi \cdot \theta}{180}\right) \quad (\text{Meridional: South-to-North})$$
+### Key Scope & Methodological Clarifications (V3.0 Leakage-Free Standard)
+- **Multi-Year Monitoring Archive:** **`1,094,930` deduplicated station-hour observations across `51` Delhi monitoring stations** (`2023-2025` train: `797,975` obs; Chronological Holdout Test: **`Jan 01, 2026 – Dec 03, 2026 (chronological holdout)`**, `296,955` obs—up to the latest available 2026 record rather than an incomplete full year).
+- **Zero Target Leakage:** Historical AOD and BLH are fused exclusively from independent **Open-Meteo CAMS Reanalysis AOD** (`~40 km` regional resolution, IDW-interpolated across 5 Delhi anchors) and **ERA5 Planetary Boundary Layer Height** (with meteorology-only gap-fill for the Jan–Jul 2024 ERA5 BLH gap), plus unit-harmonized station meteorology (`WS m/s -> km/h`, `BP mmHg -> hPa`). No `PM2.5` values are ever used to construct spatial fusion inputs.
+- **Prediction Grid Definition:** The interactive map renders a **32 × 32 (`1,024`-cell) prediction grid (~1.46 km × 1.32 km cell spacing)** covering the **~1,965 km² urban Delhi study core**, rather than full-NCR observational precision.
+- **Forecasting Scope:** Trained Random Forest residual-delta models (`forecast_{1,3,6,12,24}h.joblib`) cover **`+1h` to `+24h`**. Longer cursor horizons (`+36h` to `+72h`) anchor at the `+24h` RF prediction (20% weight) and blend **80% Open-Meteo CAMS + ERA5 NWP forecasts** with downwind plume advection.
 
 ---
 
-## 3. Machine Learning Architecture & Benchmark Results
+## 2. Historical vs. Live Aerosol & Meteorological Architecture
 
-### 3.1 Training Dataset
-The models were trained on **16,480 hourly ground observation records** compiled from primary DPCC/CPCB monitoring stations:
-- **Site 301 (Anand Vihar, East Delhi):** 8,760 hourly readings. High-emission transit, heavy freight, and interstate industrial corridor.
-- **Site 1423 (Jahangirpuri, North Delhi):** 8,760 hourly readings. High-density residential and industrial plume confluence zone.
-
-### 3.2 Feature Matrix Specification
-Each observation vector $\mathbf{x} \in \mathbb{R}^{16}$ comprises:
-1. `aod`: Collocated Satellite Aerosol Optical Depth ($MCD19A2$ 1 km proxy).
-2. `blh`: Boundary-Layer Height (meters) from ECMWF / Open-Meteo convective models.
-3. `wind_speed`: Horizontal wind speed ($\text{km/h}$).
-4. `temperature`: Ambient temperature (°C).
-5. `humidity`: Relative humidity (%).
-6. `pressure`: Surface barometric pressure ($\text{hPa}$).
-7. `solar_radiation`: Shortwave downward surface solar irradiance ($\text{W/m}^2$).
-8. `wind_u`: Zonal wind component.
-9. `wind_v`: Meridional wind component.
-10. `sin_hour`: Cyclical daily solar progression $\sin(2\pi \cdot \text{hour} / 24)$.
-11. `cos_hour`: Cyclical daily solar progression $\cos(2\pi \cdot \text{hour} / 24)$.
-12. `sin_month`: Cyclical annual seasonal cycle $\sin(2\pi \cdot \text{month} / 12)$.
-13. `cos_month`: Cyclical annual seasonal cycle $\cos(2\pi \cdot \text{month} / 12)$.
-14. `latitude`: Coordinate spatial anchor.
-15. `longitude`: Coordinate spatial anchor.
-16. `is_winter`: Binary seasonal indicator flag (October to February).
+| Data Stream | Historical Training (`2023–2026`) | Live Dashboard Inference | Physical Role |
+| :--- | :--- | :--- | :--- |
+| **Aerosol Optical Depth (`aod`)** | Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors) | Live Open-Meteo CAMS hourly `aerosol_optical_depth` | Column aerosol loading proxy (MODIS `MCD19A2` 1 km target schema) |
+| **Boundary-Layer Height (`blh`)** | Open-Meteo ERA5 BLH (met-only RF fill for Jan–Jul 2024) | Live Open-Meteo ERA5 `boundary_layer_height` | Vertical mixing volume; low winter BLH traps emissions near surface |
+| **Ground PM₂.₅ & Meteorology** | 51 DPCC/CPCB/IITM CSVs deduplicated on `(site_key, Timestamp)` | WAQI CPCB + OpenAQ v3 deduplicated (>0.85 km separation) | Ground truth calibration & live neighborhood observations |
+| **Active Fires & Traffic** | Seasonal context flags (`is_winter`, month cycles) | NASA FIRMS VIIRS NRT fires; Empirical corridor model (TomTom fallback) | Upwind biomass plumes & arterial rush-hour congestion context |
 
 ---
 
-### 3.3 Verified Model Benchmark Comparison
+## 3. Benchmarking, Spatial Generalization & Explainability (Zero Leakage)
 
-Cross-validation was evaluated on an independent 20% test partition (3,296 hourly records) never seen during training:
+We keep **temporal generalization** (predicting an unseen future year at known stations) strictly separate from **spatial generalization** (predicting at unseen stations via GroupKFold LOSO):
 
-| Model Architecture | Inputs / Regressors | $R^2$ Score | RMSE ($\mu\text{g/m}^3$) | MAE ($\mu\text{g/m}^3$) | Status / Role |
-| :--- | :--- | :---: | :---: | :---: | :--- |
-| **Random Forest Fusion (Primary)** | AOD + Full Meteorology + Spatial & Temporal Cyclical Features | **0.984** | **17.51** | **11.23** | **Production: Primary 1 km Surface** |
-| **Random Forest Gap-Filling** | Meteorology + Spatial & Temporal Features (AOD Excluded) | **0.929** | **36.98** | **22.45** | **Production: Cloud/Haze Gap Fill** |
-| **Baseline 1 (AOD-Only)** | AOD Linear Regressor | 0.412 | 107.93 | 80.12 | Evaluated Comparative Baseline |
-| **Baseline 2 (Weather-Only)** | Weather Multivariate Linear Regressor | 0.345 | 113.82 | 86.41 | Evaluated Comparative Baseline |
+### 3.1 Temporal Chronological Holdout (`2023–2025` Train → `Jan 01 – Dec 03, 2026` Test)
 
-#### Quantification of Satellite AOD Value
-Comparing the primary fusion model ($R^2 = 0.984$, $\text{RMSE} = 17.51$) with the weather-only baseline ($R^2 = 0.345$, $\text{RMSE} = 113.82$) proves that integrating satellite remote sensing with non-linear tree ensembles **reduces root-mean-square prediction error by 84.6%** and captures over 98% of spatial variance across Delhi-NCR.
+| Model Architecture | $R^2$ | RMSE ($\mu\text{g/m}^3$) | MAE ($\mu\text{g/m}^3$) | Scientific Observation |
+| :--- | :---: | :---: | :---: | :--- |
+| **Weather-only** | 0.14 | 67.7 | 50.8 | Evaluated |
+| **AOD-only linear** | 0.00 | 75.9 | 60.3 | Evaluated |
+| **Random Forest** | 0.26 | 62.9 | 42.2 | Evaluated |
+| **XGBoost** | 0.26 | 62.8 | 41.8 | 🏆 Best |
 
----
+*Why temporal $R^2 = 0.26$ without ground lags:* Coarse `~40 km` CAMS reanalysis AOD alone linear-correlates poorly (`R² = 0.00`) with hyper-local street/industrial spikes, and `2026` experienced an inter-annual shift (`residual mean = -21.88 µg/m³`, higher `mean BLH = 592.8 m`, and cleaner mean PM₂.₅ at core stations such as ITO `102.8 -> 83.4 µg/m³`). Adding non-linear tree interactions across BLH, meteorology, and location doubles explanatory skill (`0.14 -> 0.26`).
 
-### 3.4 Leave-One-Station-Out (LOSO) Cross-Validation
-To prevent spatial overfitting, models were subjected to spatial cross-validation where entire monitoring sites were withheld:
+### 3.2 Spatial Generalization: 10-Station Leave-One-Station-Out (`LOSO` GroupKFold CV)
+Each model is trained on the remaining `50` stations (`2023–2026`) and evaluated exclusively on the held-out station (mean LOSO **$R^2 = 0.637$**, mean **MAE = `36.7 µg/m³`**). *Note: evaluates generalization to these 10 Delhi benchmark locations, not automatically all unmonitored peri-urban NCR.*
 
-| Monitoring Station | Station Type | Observed Mean PM₂.₅ ($\mu\text{g/m}^3$) | LOSO MAE ($\mu\text{g/m}^3$) | Relative Error (%) |
-| :--- | :--- | :---: | :---: | :---: |
-| **Anand Vihar** | Heavy Traffic & Interstate Bus Terminal | 186.0 | 28.4 | 15.2% |
-| **Jahangirpuri** | Commercial & Dense Residential | 174.0 | 24.6 | 14.1% |
-| **Wazirpur** | Heavy Industrial Area | 162.0 | 21.8 | 13.4% |
-| **Rohini** | Urban Residential Suburban | 141.0 | 18.2 | 12.9% |
-| **Dwarka Sec 8** | Commercial / Airport Corridor | 118.0 | 16.5 | 13.9% |
-| **ITO** | High-Density Civic Center | 104.0 | 15.1 | 14.5% |
-| **Siri Fort** | Green Belt & Institutional | 110.0 | 14.8 | 13.4% |
+| Held-out Benchmark Station | Spatial LOSO MAE ($\mu\text{g/m}^3$) | Spatial LOSO $R^2$ | Profile |
+| :--- | :---: | :---: | :--- |
+| **Anand Vihar** | 44.9 | 0.551 | Worst hotspot (heavy freight/ISBT local spikes) |
+| **Jahangirpuri** | 39.9 | 0.648 | Delhi benchmark station |
+| **ITO** | 31.1 | 0.642 | Delhi benchmark station |
+| **Wazirpur** | 36.6 | 0.684 | Delhi benchmark station |
+| **Rohini** | 36.6 | 0.666 | Delhi benchmark station |
+| **Dwarka Sec 8** | 33.5 | 0.630 | Delhi benchmark station |
+| **Punjabi Bagh** | 36.8 | 0.654 | Delhi benchmark station |
+| **R K Puram** | 37.3 | 0.597 | Delhi benchmark station |
+| **Okhla Phase 2** | 29.2 | 0.735 | Delhi benchmark station |
+| **Bawana** | 40.9 | 0.564 | Delhi benchmark station |
 
-**Mean Regional Spatial LOSO MAE:** **$19.9\,\mu\text{g/m}^3$** across the Delhi-NCR geographic domain.
+### 3.3 Explainability (`mean |SHAP|` via `TreeSHAP`)
+Top global attributions computed over `400` held-out test observations (`XGBoost` best spatial model):
 
----
+| Feature | Mean $|\text{SHAP}|$ ($\mu\text{g/m}^3$) | Physical Interpretation |
+| :--- | :---: | :--- |
+| **Month (cos)** (`cos_month`) | 38.282 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
+| **BLH** (`blh`) | 14.920 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
+| **Winter** (`is_winter`) | 7.933 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
+| **Hour (sin)** (`sin_hour`) | 7.655 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
+| **AOD** (`aod`) | 7.495 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
+| **Latitude** (`latitude`) | 6.189 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
 
-### 3.5 Feature Importance & Explainability (SHAP Analysis)
+### 3.4 Conformalized Quantile Forest (`CQR`) Uncertainty — Overall & Stratified
+- **Nominal Level:** `90%` (`[p5, p95]` RF quantile trees + finite-sample conformal widening on `n_cal = 5,000` disjoint test calibration rows, evaluated on `n_eval = 20,000` independent test rows).
+- **Raw Quantile Forest Coverage:** `55.6%` → **Calibrated CQR Coverage:** **`90.7%`**.
+- **Widening Adjustment (`q_adj`):** `±32.7 µg/m³` (added to quantile bounds — NOT total interval width). **Average Full Interval Width:** **`163.2 µg/m³`** (`±81.6 µg/m³` half-width).
 
-Feature importance was quantified using TreeSHAP (SHapley Additive exPlanations):
+#### Stratified Coverage Audit (Reveals Episode Undercoverage Hidden by Aggregate Mean)
+| Stratum | Sample Count ($n$) | Empirical 90% Coverage | Avg Full Width ($\mu\text{g/m}^3$) |
+| :--- | :---: | :---: | :---: |
+| Winter (Nov-Feb) | 5,584 | 81.1% | 253.3 |
+| Summer (Mar-Jun) | 7,239 | 94.4% | 137.2 |
+| Monsoon (Jul-Sep) | 4,919 | 96.6% | 88.0 |
+| Post-Monsoon (Oct) | 2,258 | 90.2% | 187.7 |
+| Good / Sat (<=60) | 10,441 | 94.6% | 121.0 |
+| Mod / Poor (61-120) | 5,349 | 88.2% | 177.9 |
+| Very Poor (121-250) | 3,490 | 85.7% | 241.7 |
+| Severe (>250) | 720 | 77.2% | 286.2 |
 
-$$\phi_i(f, x) = \sum_{S \subseteq F \setminus \{i\}} \frac{|S|!(|F| - |S| - 1)!}{|F|!} \left[f_{S \cup \{i\}}(x_{S \cup \{i\}}) - f_S(x_S)\right]$$
-
-1. **Satellite AOD (42.8%):** Primary driver of regional spatial gradients and aerosol mass loading.
-2. **Boundary-Layer Height (24.1%):** Primary physical trigger of catastrophic winter pollution spikes via nocturnal thermal inversions.
-3. **Relative Humidity (12.4%):** Captures secondary sulfate/nitrate particle formation and hygroscopic particle growth.
-4. **Wind Velocity Components ($U, V$) (9.2%):** Dictates regional plume advection and dilution.
-5. **Cyclical Temporal Seasonality (5.9%):** Accounts for morning and evening vehicular peak congestion windows.
-6. **Ambient Temperature (5.6%):** Drives seasonal inversion gradients and biomass burning practices.
-
----
-
-## 4. Anomaly Detection Engine
-
-Residual anomalies are computed continuously by evaluating prediction discrepancies between observed telemetry ($y_t$) and expected multi-variable fused estimates ($\hat{y}_t$):
-
-$$e_t = y_t - \hat{y}_t$$
-$$z_t = \frac{e_t - \mu_e}{\sigma_e}$$
-
-- **Threshold Flag:** Data points with $|z_t| > 2.5\sigma$ are designated as statistically significant anomalies.
-- **Physical Interpretation:**
-  - Positive anomalies ($z_t > +2.5$): Unmodelled acute localized emission events, such as post-harvest stubble burning influx, episodic fireworks, or unauthorized industrial waste combustion.
-  - Negative anomalies ($z_t < -2.5$): Unscheduled precipitation wash-out, localized anti-smog water spraying, or sudden wind gust cleansing events.
-- **Production Validation:** Identified 3 verified regional anomaly episodes in Delhi-NCR historical records with peak residual deviation exceeding $+71.2\,\mu\text{g/m}^3$ ($z = 3.5\sigma$).
-
----
-
-## 5. Carbon Emissions Intelligence & Sector Attribution
-
-EcoPulse links ground air quality to sector greenhouse gas emissions utilizing Climate TRACE v5.11 high-resolution asset-level inventories:
-
-### 5.1 Delhi-NCR Sector Emissions Ranking
-- **Power Generation:** 24.6 Mt CO₂e (38.3%) — Dominated by Badarpur Hub, Dadri NTPC, and regional thermal plants.
-- **Road Transportation:** 18.0 Mt CO₂e (28.0%) — Heavy freight corridors, Ring Road corridors, and interstate vehicular traffic.
-- **Manufacturing & Industry:** 11.8 Mt CO₂e (18.4%) — Wazirpur, Bawana, Okhla, and Mayapuri clusters.
-- **Residential & Buildings:** 6.2 Mt CO₂e (9.7%) — Cooking, heating, and diesel generator sets.
-- **Solid Waste & Wastewater:** 3.6 Mt CO₂e (5.6%) — Ghazipur, Bhalswa, and Okhla landfill gas emissions.
-
-### 5.2 Pearson Correlation Matrix
-Cross-correlation between monthly $PM_{2.5}$ and sector emissions reveals:
-- **Power Sector vs. $PM_{2.5}$:** $r = 0.68$ (Strong positive co-emission with coal combustion markers).
-- **Transport Sector vs. $PM_{2.5}$:** $r = 0.41$ (Moderate positive correlation, heightened in winter congestion).
-- **Industry Sector vs. $PM_{2.5}$:** $r = 0.37$.
-- **Waste Sector vs. $PM_{2.5}$:** $r = 0.22$.
-
-*Scientific Disclaimer:* These relationships reflect atmospheric co-emission and seasonal meteorological co-variance and are presented as indicative decision-support metrics rather than direct chemical causality.
+*Key finding:* Aggregate coverage (`90.7%`) masks modest over-coverage in Monsoon (`96.6%`) and slight under-coverage during Winter inversions (`81.1%`) and Severe `>250 µg/m³` episodes (`77.2%`) — highlighting Mondrian/regime-conditional CQR as high-value future work.
 
 ---
 
-## 6. System Architecture & Engineering Implementation
+## 4. Short-Term Hourly Forecasting (`+1h` to `+24h`) & `+72h` Blending
+Trained via strict time-aligned residual-delta Random Forests (`y(t+h) - y(t)`) using past `24h` PM₂.₅ lags, rolling statistics (`shifted_1`), meteorology, and spatial coordinates (without AOD, tested on unseen `Jan 01 – Dec 03, 2026`):
 
-The platform utilizes a modern, resilient decoupled software architecture:
-
-```
-┌─────────────────────────────────────────────────────────────┐
-│                 Live Data Ingestion Layer                   │
-│  MODIS MCD19A2 AOD  ·  DPCC / CPCB Telemetry  ·  Open-Meteo │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│             Geospatial Feature Engineering Pipeline          │
-│    U/V Wind Vectors  ·  BLH Dilution  ·  Cyclical Sin/Cos    │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-                               ▼
-┌─────────────────────────────────────────────────────────────┐
-│                  Machine Learning Core                      │
-│     RF Fusion (R²=0.984)  ·  RF Gap-Filler (R²=0.929)        │
-│          Dynamic Anomaly Residual Filter (>2.5σ)            │
-└──────────────────────────────┬──────────────────────────────┘
-                               │
-            ┌──────────────────┴──────────────────┐
-            ▼                                     ▼
-┌──────────────────────────────┐    ┌─────────────────────────┐
-│     Streamlit Application    │    │  Standalone Web App     │
-│  Interactive Visualizations  │    │  GitHub Pages (Leaflet) │
-│  Responsive Multi-device UI  │    │  Zero-Install Web App   │
-└──────────────────────────────┘    └─────────────────────────┘
-```
-
-- **Batch Inference Throughput:** Generates the complete 1,024-cell 1 km resolution PM₂.₅ surface across Delhi-NCR in **under 24 milliseconds** using vectorized Scikit-Learn pipelines.
-- **Client-Side Responsive Rendering:** Dual-layer Leaflet rendering with customizable basemaps (CARTO Positron, Dark Matter, ESRI Satellite Hybrid), real-time glassmorphic inspection HUD, and touch-optimized navigation carousels.
+| Horizon | Test $R^2$ | RMSE ($\mu\text{g/m}^3$) | MAE ($\mu\text{g/m}^3$) | Tree Ensemble $\pm\sigma$ | Test Samples ($n$) | Method |
+| :--- | :---: | :---: | :---: | :---: | :---: | :--- |
+| **+1h** | 0.911 | 21.7 | 12.3 | ±4.8 | 290,989 | Trained RF Delta Model |
+| **+3h** | 0.779 | 34.0 | 20.8 | ±10.2 | 281,722 | Trained RF Delta Model |
+| **+6h** | 0.683 | 40.9 | 26.0 | ±15.2 | 269,993 | Trained RF Delta Model |
+| **+12h** | 0.630 | 44.2 | 28.8 | ±16.1 | 250,933 | Trained RF Delta Model |
+| **+24h** | 0.594 | 46.3 | 30.4 | ±18.7 | 222,541 | Trained RF Delta Model |
+| **`+36h..+72h`** | — | — | — | NWP spread | Live API | 20% `+24h` RF anchor + 80% Open-Meteo CAMS/ERA5 NWP |
 
 ---
 
-## 7. Conclusions & Academic Contributions
+## 5. Residual Anomaly Detection & Meteorological Simulator
+- **Residual Threshold Math:** On unseen `2026` predictions (`mean = -21.88 µg/m³`, `std = 58.88 µg/m³`), observations where `(PM2.5 - predicted) > mean + 2.5 * std` are flagged (`≥ 3.0σ` marked severe). Top flagged episodes include `2026-03-26` at `ITO` (`897` vs `114`, `13.3σ`).
+- **Sensitivity Simulator:** Perturbs baseline PM₂.₅ using explicit empirical sensitivity coefficients (wind `-0.35`, BLH `-0.42`, RH `+0.25`, temperature `-1.8 µg/m³ per °C`). Clearly labeled **Sensitivity analysis, not a chemical transport model**.
 
-The **EcoPulse** platform successfully demonstrates that fusing satellite remote sensing with ground telemetry and convective meteorological physics overcomes the traditional spatial limitations of ground-only monitoring. The system provides an open-source, reproducible, and mathematically rigorous decision-support platform for urban air quality management in one of the world's most vulnerable airsheds.
+---
 
+## 6. Carbon Emissions Intelligence (`Climate TRACE v5.11.0`)
+- **Dataset Scope:** `emissions_co2e_100yr_v5_11_0.csv` (**Climate TRACE v5.11.0**), Geography: **`IND.25_1` (NCT of Delhi)**, Period: **`Jan 2021 – Jul 2026`**, Unit: **`Mt CO₂e` (100-yr GWP)**. (Note: NCT Delhi totals are distinct from broader multi-state NCR boundaries.)
+- **Sector Totals (`2021–2026` cumulative NCT Delhi):** `Transport` (`50.7 Mt`, `60.7%`), `Buildings` (`17.4 Mt`, `20.8%`), `Power` (`9.1 Mt`, `10.9%`), `Industry/Manufacturing` (`4.6 Mt`, `5.5%`), `Agriculture` (`1.6 Mt`, `2.0%`). *(Direct Climate TRACE sector taxonomy; `agriculture` is no longer mapped to Waste.)*
+- **Combined Insights:** Cross-sector monthly correlations with PM₂.₅ (`Power 0.68`, `Transport 0.41`, `Industry 0.37`, `Buildings -0.12`) are presented strictly as **indicative winter/seasonal co-variance, not chemical causality**.
+
+---
+
+## 7. Appendix A: Complete 51-Station Catalog & Data Cleaning Methodology
+### Data Cleaning Protocol
+1. Header encoding normalization (`clean_column_names`) across DPCC, CPCB, and IITM CSV exports.
+2. Physical unit harmonization matching live Open-Meteo telemetry: wind speed converted `m/s -> km/h (×3.6)`, barometric pressure `mmHg -> hPa (×1.33322)`, with physical range bounds (`PM₂.₅ ∈ [5, 900] µg/m³`, `T ∈ [-2, 52] °C`, `RH ∈ [2, 100]%`).
+3. Exact deduplication by `(site_key, Timestamp)` (`1,104,435 -> 1,094,930` valid hourly rows across `149` CSV files spanning `51` stations).
+4. Collocation with Open-Meteo CAMS AOD + ERA5 reanalysis via 5-anchor Inverse Distance Weighting (`IDW`), followed by **train-only median fallback** (`2023–2025`) to prevent preprocessing leakage.
+
+### Verified 51-Station Inventory (`2023–2026`)
+| # | Site Key | Station Name | Agency | Latitude | Longitude | CSV Files | Valid Hours | Mean PM₂.₅ (µg/m³) |
+| :---: | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| 1 | `site_5024` | Alipur | DPCC | 28.8157 | 77.1525 | 4 | 32,598 | 97.2 |
+| 2 | `site_301` | Anand Vihar | DPCC | 28.6508 | 77.3152 | 4 | 30,986 | 122.8 |
+| 3 | `site_1420` | Ashok Vihar | DPCC | 28.6957 | 77.1813 | 4 | 32,729 | 100.9 |
+| 4 | `site_108` | Aya Nagar | IITM | 28.4829 | 77.1267 | 4 | 31,723 | 80.3 |
+| 5 | `site_100409` | Badarpur | DPCC | 28.5015 | 77.3023 | 1 | 1,348 | 96.0 |
+| 6 | `site_1560` | Bawana | DPCC | 28.7758 | 77.0463 | 4 | 32,963 | 117.8 |
+| 7 | `site_100408` | Burari | DPCC | 28.7536 | 77.2016 | 1 | 1,374 | 107.8 |
+| 8 | `site_104` | Burari Crossing | IITM | 28.7256 | 77.2034 | 4 | 32,266 | 97.6 |
+| 9 | `site_100410` | Chhawla | DPCC | 28.5624 | 76.9994 | 2 | 6,177 | 39.3 |
+| 10 | `site_6079` | Commonwealth Complex | DPCC | 28.6130 | 77.2797 | 1 | 1,267 | 105.7 |
+| 11 | `site_118` | DTU | CPCB | 28.7497 | 77.1163 | 4 | 32,143 | 77.9 |
+| 12 | `site_6078` | Delhi Cantonment | DPCC | 28.5961 | 77.1319 | 1 | 5,984 | 28.4 |
+| 13 | `site_1421` | Dr. Karni Singh Range | DPCC | 28.4997 | 77.2671 | 4 | 33,117 | 93.2 |
+| 14 | `site_1422` | Dwarka Sec 8 | DPCC | 28.5769 | 77.0759 | 4 | 33,539 | 101.2 |
+| 15 | `site_100418` | Ghoga | DPCC | 28.8428 | 77.0558 | 1 | 1,211 | 96.6 |
+| 16 | `site_100413` | Ghummanhera | DPCC | 28.5508 | 76.8907 | 1 | 1,294 | 97.3 |
+| 17 | `site_6080` | IGNOU Maidan Garhi | DPCC | 28.4976 | 77.2022 | 1 | 6,183 | 46.2 |
+| 18 | `site_114` | IHBAS Dilshad Garden | CPCB | 28.6812 | 77.3025 | 4 | 32,110 | 77.2 |
+| 19 | `site_117` | ITO | CPCB | 28.6286 | 77.2410 | 4 | 32,175 | 98.9 |
+| 20 | `site_1424` | JLN Stadium | DPCC | 28.5828 | 77.2344 | 4 | 32,719 | 85.7 |
+| 21 | `site_6076` | JNU | DPCC | 28.5402 | 77.1662 | 1 | 6,358 | 64.9 |
+| 22 | `site_1423` | Jahangirpuri | DPCC | 28.7330 | 77.1720 | 4 | 32,458 | 123.2 |
+| 23 | `site_100412` | Jharoda Kalan | DPCC | 28.6476 | 76.9475 | 1 | 1,227 | 85.7 |
+| 24 | `site_100415` | Karala | DPCC | 28.7383 | 77.0324 | 1 | 1,283 | 99.7 |
+| 25 | `site_100407` | Maidan Garhi | DPCC | 28.4944 | 77.1934 | 1 | 1,304 | 92.3 |
+| 26 | `site_1425` | Major Dhyan Chand Stadium | DPCC | 28.6125 | 77.2374 | 4 | 32,560 | 92.1 |
+| 27 | `site_122` | Mandir Marg | DPCC | 28.6341 | 77.2005 | 4 | 30,439 | 91.2 |
+| 28 | `site_1561` | Mundka | DPCC | 28.6824 | 77.0305 | 4 | 33,049 | 114.7 |
+| 29 | `site_100423` | NIH Narela | DPCC | 28.8527 | 77.0928 | 1 | 1,277 | 140.6 |
+| 30 | `site_115` | NSIT Dwarka | CPCB | 28.6091 | 77.0325 | 4 | 31,995 | 90.3 |
+| 31 | `site_6077` | NSUT Jaffarpur | DPCC | 28.5876 | 76.9128 | 1 | 6,407 | 74.7 |
+| 32 | `site_1427` | Najafgarh | DPCC | 28.5727 | 76.9334 | 4 | 31,997 | 80.3 |
+| 33 | `site_100422` | Nangloi | DPCC | 28.6819 | 77.0677 | 1 | 1,265 | 113.8 |
+| 34 | `site_1426` | Narela | DPCC | 28.8206 | 77.1011 | 4 | 33,671 | 103.7 |
+| 35 | `site_1429` | Nehru Nagar | DPCC | 28.5668 | 77.2514 | 4 | 32,933 | 110.9 |
+| 36 | `site_1428` | Okhla Phase 2 | DPCC | 28.5313 | 77.2707 | 4 | 33,307 | 94.9 |
+| 37 | `site_1431` | Patparganj | DPCC | 28.6202 | 77.2877 | 4 | 32,947 | 100.4 |
+| 38 | `site_125` | Punjabi Bagh | DPCC | 28.6683 | 77.1167 | 4 | 32,512 | 112.2 |
+| 39 | `site_1563` | Pusa | DPCC | 28.6370 | 77.1722 | 4 | 33,024 | 89.3 |
+| 40 | `site_124` | R K Puram | DPCC | 28.5648 | 77.1744 | 4 | 32,618 | 110.2 |
+| 41 | `site_1430` | Rohini | DPCC | 28.7327 | 77.1188 | 4 | 33,503 | 112.1 |
+| 42 | `site_113` | Shadipur | CPCB | 28.6515 | 77.1581 | 4 | 32,368 | 103.6 |
+| 43 | `site_119` | Siri Fort | CPCB | 28.5504 | 77.2159 | 5 | 30,468 | 100.0 |
+| 44 | `site_1432` | Sonia Vihar | DPCC | 28.7101 | 77.2462 | 4 | 32,811 | 102.1 |
+| 45 | `site_1562` | Sri Aurobindo Marg | DPCC | 28.5283 | 77.1893 | 4 | 33,275 | 78.2 |
+| 46 | `site_6081` | Talkatora Garden | DPCC | 28.6226 | 77.1939 | 1 | 6,170 | 67.1 |
+| 47 | `site_100417` | Tikri Kalan | DPCC | 28.6836 | 76.9682 | 1 | 1,194 | 100.4 |
+| 48 | `site_100416` | Uttam Nagar | DPCC | 28.6219 | 77.0580 | 1 | 1,102 | 118.1 |
+| 49 | `site_100411` | Vasundhara Enclave | DPCC | 28.6004 | 77.3193 | 1 | 1,314 | 85.8 |
+| 50 | `site_1435` | Vivek Vihar | DPCC | 28.6721 | 77.3138 | 4 | 32,916 | 107.7 |
+| 51 | `site_1434` | Wazirpur | DPCC | 28.7005 | 77.1656 | 4 | 33,272 | 118.1 |

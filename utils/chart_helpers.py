@@ -421,10 +421,9 @@ def render_carbon_trend_forecast(forecast_dict: Dict[str, Any], selected_models:
     fx = forecast_dict["forecast_x"]
     
     # 1. Shaded Grey Forecast Period
-    # From "2023" to "2024 Q4"
     fig.add_vrect(
-        x0="2023",
-        x1="2024 Q4",
+        x0=forecast_dict.get("forecast_start", hx[-1]),
+        x1=forecast_dict.get("forecast_end", fx[-1]),
         fillcolor="#f1f5f9",
         opacity=0.7,
         layer="below",

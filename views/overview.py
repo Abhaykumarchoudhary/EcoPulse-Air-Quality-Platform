@@ -12,7 +12,7 @@ from components.map_view import render_leaflet_fused_map
 from utils.chart_helpers import render_overview_sparkline
 from data.grid import DEFAULT_GRID, get_grid_stats
 from data.anomalies import get_anomaly_count_month
-from data.model_metrics import BEST_MODEL_NAME, MODEL_COMPARISON
+from data.model_metrics import BEST_MODEL_NAME, MODEL_COMPARISON, STATION_LOSO_ERRORS, FORECAST_HORIZONS, TEST_PERIOD
 from data.live_api import (
     fetch_live_station_readings,
     fetch_live_forecast_data,
@@ -88,6 +88,9 @@ def render_overview_page():
     else:
         pct_vs_prev = 8.0 if not is_live else round((mean_pm - 112.0) / 112.0 * 100, 1)
 
+    best_temp_r2 = max((m["r2"] for m in MODEL_COMPARISON if m.get("is_best")), default=0.26)
+    mean_loso_r2 = round(float(np.mean([s["r2"] for s in STATION_LOSO_ERRORS])), 2) if STATION_LOSO_ERRORS else best_temp_r2
+    fc_1h_r2 = FORECAST_HORIZONS.get("+1h", {}).get("r2", 0.91)
     render_overview_metrics(
         mean_pm25=mean_pm,
         pct_change=pct_vs_prev,
@@ -95,9 +98,9 @@ def render_overview_page():
         most_polluted_val=worst_val,
         most_polluted_status=worst_status,
         anomaly_days=get_anomaly_count_month(),
-        r2_score=max((m["r2"] for m in MODEL_COMPARISON if m.get("is_best")), default=0.78),
+        r2_score=mean_loso_r2,
         date_tag=datetime.datetime.now().strftime("%d %b").upper() if is_live else "12 JAN",
-        accuracy_sub=f"{BEST_MODEL_NAME} · Oct-Dec test"
+        accuracy_sub=f"10-Station LOSO · Temporal: {best_temp_r2:.2f} · +1h: {fc_1h_r2:.2f}"
     )
     
     # Middle Row: Fused Map Container (Left 65%) and Next 3 Days + About Containers (Right 35%)
@@ -108,7 +111,7 @@ def render_overview_page():
             st.markdown(
                 '<div class="card-header-row map-card-header" style="margin-bottom: 8px;">'
                 '<div class="card-title-text">'
-                'Fused PM₂.₅ <span class="help-circle-btn" title="Continuous 1 km daily PM2.5 surface estimated by combining MODIS MAIAC satellite AOD, CPCB ground monitors, and weather features.">ℹ</span>'
+                'Fused PM₂.₅ <span class="help-circle-btn" title="1,024-cell (32×32, ~1.4 km spacing) prediction grid across the ~1,965 km² urban Delhi core, fusing CAMS/satellite AOD, CPCB/OpenAQ ground monitors, and ERA5 meteorology.">ℹ</span>'
                 '</div>'
                 '<div class="card-actions-row">'
                 '<span class="pill-btn-small">CSV · PNG</span>'
@@ -187,9 +190,9 @@ def render_overview_page():
                 '<div class="about-card-content">'
                 '<div class="card-title-text" style="font-size: 16px; margin-bottom: 8px;">About this project</div>'
                 '<p style="font-size: 12.5px; color: #475569; line-height: 1.55; margin: 0;">'
-                'EcoPulse fuses MODIS MAIAC satellite AOD with CPCB station readings and weather to estimate '
-                'ground-level PM₂.₅ on a 1 km grid across Delhi-NCR. It forecasts the next 3 days, flags anomaly days, '
-                'and links air quality to sector-level carbon emissions.'
+                'EcoPulse fuses CAMS/satellite AOD with deduplicated CPCB/OpenAQ station readings and ERA5 weather to estimate '
+                'ground-level PM₂.₅ on a 32×32 (1,024-cell, ~1.4 km spacing) prediction grid covering urban Delhi (~1,965 km²). '
+                'It forecasts +1h to +72h, flags residual anomalies, and links air quality to NCT Delhi carbon inventories.'
                 '</p></div>',
                 unsafe_allow_html=True
             )

@@ -1,308 +1,169 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>EcoPulse: Technical Architecture & Engineering Evaluation Report</title>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
-    <style>
-        :root {
-            --primary: #0f766e;
-            --primary-dark: #115e59;
-            --teal: #14b8a6;
-            --text-dark: #0f172a;
-            --text-muted: #475569;
-            --bg-light: #f8fafc;
-            --card-border: #e2e8f0;
-        }
-        * { box-sizing: border-box; margin: 0; padding: 0; }
-        body {
-            font-family: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            color: var(--text-dark);
-            background: #ffffff;
-            line-height: 1.65;
-            padding: 40px 20px;
-        }
-        .container {
-            max-width: 900px;
-            margin: 0 auto;
-        }
-        .header-box {
-            border-bottom: 2px solid var(--primary);
-            padding-bottom: 24px;
-            margin-bottom: 32px;
-        }
-        .badge-pill {
-            display: inline-block;
-            background: #ccfbf1;
-            color: #0f766e;
-            font-size: 12px;
-            font-weight: 700;
-            padding: 4px 12px;
-            border-radius: 9999px;
-            margin-bottom: 12px;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-        h1 {
-            font-size: 28px;
-            font-weight: 800;
-            color: #0f172a;
-            line-height: 1.25;
-            margin-bottom: 8px;
-        }
-        h2 {
-            font-size: 20px;
-            font-weight: 700;
-            color: #0f766e;
-            margin-top: 36px;
-            margin-bottom: 14px;
-            border-left: 4px solid #14b8a6;
-            padding-left: 12px;
-        }
-        h3 {
-            font-size: 16px;
-            font-weight: 700;
-            color: #1e293b;
-            margin-top: 24px;
-            margin-bottom: 10px;
-        }
-        p, li {
-            font-size: 14.5px;
-            color: #334155;
-            margin-bottom: 12px;
-        }
-        ul, ol {
-            padding-left: 24px;
-            margin-bottom: 16px;
-        }
-        li { margin-bottom: 6px; }
-        .meta-grid {
-            display: grid;
-            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-            gap: 12px;
-            background: #f8fafc;
-            border: 1px solid var(--card-border);
-            border-radius: 8px;
-            padding: 16px;
-            margin: 16px 0 28px 0;
-            font-size: 13px;
-        }
-        .meta-item strong {
-            display: block;
-            color: #64748b;
-            font-size: 11px;
-            text-transform: uppercase;
-            letter-spacing: 0.05em;
-        }
-        .meta-item span {
-            color: #0f172a;
-            font-weight: 600;
-        }
-        table {
-            width: 100%;
-            border-collapse: collapse;
-            margin: 20px 0;
-            font-size: 13.5px;
-        }
-        th, td {
-            border: 1px solid #e2e8f0;
-            padding: 10px 14px;
-            text-align: left;
-        }
-        th {
-            background: #f1f5f9;
-            color: #0f172a;
-            font-weight: 700;
-        }
-        tr:nth-child(even) { background: #f8fafc; }
-        .highlight-row { background: #f0fdf4 !important; font-weight: 600; }
-        .callout-box {
-            background: #f0fdfa;
-            border: 1.5px solid #2dd4bf;
-            border-radius: 8px;
-            padding: 16px 20px;
-            margin: 20px 0;
-            font-size: 14px;
-            color: #115e59;
-        }
-        code {
-            font-family: 'JetBrains Mono', monospace;
-            background: #f1f5f9;
-            padding: 2px 6px;
-            border-radius: 4px;
-            font-size: 12.5px;
-            color: #0f766e;
-        }
-        .print-btn {
-            background: var(--primary);
-            color: #ffffff;
-            border: none;
-            padding: 8px 18px;
-            border-radius: 6px;
-            font-weight: 600;
-            font-size: 13px;
-            cursor: pointer;
-            float: right;
-        }
-        .print-btn:hover { background: var(--primary-dark); }
-        @media print {
-            .print-btn { display: none; }
-            body { padding: 0; }
-            h2 { page-break-after: avoid; }
-            table { page-break-inside: avoid; }
-        }
-    </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>EcoPulse Technical Architecture &amp; Scientific Validation Report (V3.0)</title>
+<style>
+  :root { --primary:#0f766e; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --bg:#f8fafc; }
+  * { box-sizing:border-box; }
+  body { font-family:'Segoe UI', Roboto, sans-serif; color:var(--text); background:#fff; line-height:1.6; max-width:960px; margin:0 auto; padding:36px 24px; }
+  .header { border-bottom:3px solid var(--primary); padding-bottom:18px; margin-bottom:26px; }
+  .badge { display:inline-block; background:#ccfbf1; color:var(--primary); font-size:12px; font-weight:700; padding:4px 12px; border-radius:9999px; margin-bottom:10px; }
+  h1 { font-size:26px; margin:0 0 6px; }
+  h2 { font-size:19px; color:var(--primary); margin:28px 0 10px; border-bottom:1px solid var(--border); padding-bottom:6px; }
+  h3 { font-size:15px; margin:18px 0 8px; color:#1e293b; }
+  p, li { font-size:14px; color:#334155; }
+  .meta { font-size:13px; color:var(--muted); background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:12px 16px; margin-top:12px; }
+  .callout { background:#fffbeb; border-left:4px solid #f59e0b; padding:12px 16px; border-radius:6px; font-size:13.5px; color:#78350f; margin:14px 0; }
+  table { width:100%; border-collapse:collapse; margin:12px 0 18px; font-size:13px; }
+  th, td { padding:8px 10px; border-bottom:1px solid var(--border); text-align:left; }
+  th { background:var(--bg); font-weight:700; color:#334155; }
+  td.num { text-align:right; font-variant-numeric:tabular-nums; }
+  .tag-best { background:#ccfbf1; color:#0f766e; padding:2px 8px; border-radius:9999px; font-weight:700; font-size:11.5px; }
+  .tag-warn { background:#fef3c7; color:#92400e; padding:2px 8px; border-radius:9999px; font-weight:700; font-size:11.5px; }
+  code { background:#f1f5f9; padding:1px 5px; border-radius:4px; font-size:12.5px; }
+</style>
 </head>
 <body>
-    <div class="container">
-        <button class="print-btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
-        <div class="header-box">
-            <span class="badge-pill">Technical Report · FYP Capstone 2025</span>
-            <h1>EcoPulse: Satellite-Fused Air Quality &amp; Carbon Intelligence Platform</h1>
-            <p style="font-size: 15px; color: #64748b; margin-bottom: 0;">Comprehensive Engineering Architecture, Mathematical Formulation &amp; Model Benchmark Report</p>
-        </div>
+<div class="header">
+  <span class="badge">ECOPULSE-TECH-2026-V3.0 · LEAKAGE-FREE BENCHMARKS</span>
+  <h1>EcoPulse: Satellite-Fused Air Quality &amp; Carbon Intelligence Platform</h1>
+  <div class="meta">
+    <strong>Engineering Team:</strong> Abhay Kumar Choudhary &amp; Research Team ·
+    <strong>Urban Grid Scope:</strong> 32×32 (1,024 cells, ~1.46×1.32 km spacing) across ~1,965 km² urban Delhi core (28.42°N–28.84°N, 76.95°E–77.38°E)<br>
+    <strong>Archive:</strong> 1,094,930 station-hour obs across 51 stations ·
+    <strong>Train:</strong> 2023-2025 (797,975 obs) ·
+    <strong>Chronological Holdout Test:</strong> Jan 01, 2026 – Dec 03, 2026 (chronological holdout) (296,955 obs)
+  </div>
+</div>
 
-        <div class="meta-grid">
-            <div class="meta-item">
-                <strong>Lead Author &amp; Engineer</strong>
-                <span>Abhay Kumar Choudhary</span>
-            </div>
-            <div class="meta-item">
-                <strong>Geographic Focus</strong>
-                <span>Delhi-NCR (28.42°N–28.84°N, 76.95°E–77.38°E)</span>
-            </div>
-            <div class="meta-item">
-                <strong>Training Observations</strong>
-                <span>16,480 Hourly Ground Readings (DPCC)</span>
-            </div>
-            <div class="meta-item">
-                <strong>Spatial Grid Resolution</strong>
-                <span>1 km × 1 km (1,024 Gridded Cells)</span>
-            </div>
-        </div>
+<h2>1. Scientific Audit &amp; Zero-Leakage Architecture</h2>
+<ul>
+  <li><strong>Zero Target Leakage:</strong> Historical <code>aod</code> and <code>blh</code> derive exclusively from <strong>Open-Meteo CAMS Reanalysis AOD</strong> (IDW 5 Delhi anchors) and <strong>ERA5 BLH</strong> (with meteorology-only RF gap-fill for Jan–Jul 2024). Station wind speed (m/s → km/h) and pressure (mmHg → hPa) are unit-harmonized, with imputation medians restricted to training data.</li>
+  <li><strong>Grid Honesty:</strong> The 32×32 grid covers the ~1,965 km² urban Delhi study domain (~1.46×1.32 km prediction resolution), distinct from full multi-state NCR administrative area.</li>
+  <li><strong>+72h Cursor Transparency:</strong> Only <code>+1h..+24h</code> use trained RF residual-delta models; <code>+36h..+72h</code> blend 20% <code>+24h</code> RF anchor with 80% Open-Meteo CAMS+ERA5 NWP forecasts.</li>
+</ul>
 
-        <h2>1. Problem Formulation &amp; Executive Summary</h2>
-        <p>Air pollution monitoring in the National Capital Region (Delhi-NCR) faces fundamental physical and spatial constraints: Continuous Ambient Air Quality Monitoring Stations (CAAQMS) provide accurate ground-level measurements but are geographically sparse. Conversely, NASA MODIS satellite instruments yield continuous Aerosol Optical Depth (AOD) observations, but measure column-integrated aerosol extinction rather than surface breathable PM₂.₅, while suffering from severe winter cloud and haze occlusion.</p>
-        <p><strong>EcoPulse</strong> resolves this disconnect through an end-to-end geospatial machine learning architecture that integrates satellite AOD, 16,480 hourly ground readings, and convective meteorology to generate a validated, continuous 1 km daily PM₂.₅ surface grid across Delhi-NCR with real-time gap-filling, anomaly detection, and carbon intelligence.</p>
+<h2>2. Temporal Holdout Benchmark (2023–2025 → Jan 01 – Dec 03, 2026)</h2>
+<table>
+  <thead><tr><th>Model Architecture</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE (µg/m³)</th><th style="text-align:right">MAE (µg/m³)</th><th>Role</th></tr></thead>
+  <tbody><tr><td><strong>Weather-only</strong></td><td class='num'>0.14</td><td class='num'>67.7</td><td class='num'>50.8</td><td>Baseline / Benchmark</td></tr>
+<tr><td><strong>AOD-only linear</strong></td><td class='num'>0.00</td><td class='num'>75.9</td><td class='num'>60.3</td><td>Baseline / Benchmark</td></tr>
+<tr><td><strong>Random Forest</strong></td><td class='num'>0.26</td><td class='num'>62.9</td><td class='num'>42.2</td><td>Baseline / Benchmark</td></tr>
+<tr><td><strong>XGBoost</strong></td><td class='num'>0.26</td><td class='num'>62.8</td><td class='num'>41.8</td><td><span class='tag-best'>🏆 Best</span></td></tr></tbody>
+</table>
+<div class="callout">
+  <strong>Why Temporal Holdout R² = 0.26:</strong> Coarse (~40 km) CAMS reanalysis AOD misses micro-scale traffic/industrial gradients (AOD-only linear R² = 0.00), and 2026 exhibited a baseline shift (residual mean -21.88 µg/m³, higher mean BLH 592.8 m, lower mean PM₂.₅).
+</div>
 
-        <h2>2. Mathematical &amp; Physical Formulation</h2>
-        <p>Ground-level PM₂.₅ concentration is related to columnar AOD through boundary-layer dynamics and relative humidity hygroscopic swelling:</p>
-        <div class="callout-box">
-            <strong>Columnar-to-Surface Physical Equation:</strong><br>
-            <code>PM₂.₅ = (AOD / PBLH) · [1 / f(RH)] · (ρ_dry / η_ext)</code><br>
-            where <code>PBLH</code> represents Planetary Boundary Layer Height, and <code>f(RH) = (1 - RH)^(-γ)</code> accounts for aerosol hygroscopic growth.
-        </div>
-        <p>Horizontal dispersion is computed via orthogonal vector decomposition of 10-meter wind fields:</p>
-        <ul>
-            <li><code>U = -WindSpeed · sin(WindDirection)</code> (Zonal advection)</li>
-            <li><code>V = -WindSpeed · cos(WindDirection)</code> (Meridional advection)</li>
-        </ul>
+<h2>3. Spatial Generalization: 10-Station LOSO Cross-Validation (Separate from Temporal Holdout)</h2>
+<p>Models trained on the remaining 50 stations (2023–2026) evaluate transferability to these 10 held-out Delhi stations (mean LOSO <strong>R² = 0.637</strong>, mean <strong>MAE = 36.7 µg/m³</strong>):</p>
+<table>
+  <thead><tr><th>Held-Out Station</th><th style="text-align:right">LOSO MAE (µg/m³)</th><th style="text-align:right">LOSO R²</th><th>Profile</th></tr></thead>
+  <tbody><tr><td><strong>Anand Vihar</strong></td><td class='num'>44.9</td><td class='num'>0.551</td><td><span class='tag-warn'>Worst Hotspot</span></td></tr>
+<tr><td><strong>Jahangirpuri</strong></td><td class='num'>39.9</td><td class='num'>0.648</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>ITO</strong></td><td class='num'>31.1</td><td class='num'>0.642</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Wazirpur</strong></td><td class='num'>36.6</td><td class='num'>0.684</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Rohini</strong></td><td class='num'>36.6</td><td class='num'>0.666</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Dwarka Sec 8</strong></td><td class='num'>33.5</td><td class='num'>0.630</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Punjabi Bagh</strong></td><td class='num'>36.8</td><td class='num'>0.654</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>R K Puram</strong></td><td class='num'>37.3</td><td class='num'>0.597</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Okhla Phase 2</strong></td><td class='num'>29.2</td><td class='num'>0.735</td><td>Delhi Benchmark</td></tr>
+<tr><td><strong>Bawana</strong></td><td class='num'>40.9</td><td class='num'>0.564</td><td>Delhi Benchmark</td></tr></tbody>
+</table>
 
-        <h2>3. Model Benchmark &amp; Validation Results</h2>
-        <p>The models were trained and cross-validated on 16,480 hourly records from Anand Vihar (Site 301) and Jahangirpuri (Site 1423). The benchmark evaluation on an independent test partition is summarized below:</p>
+<h2>4. Explainability (TreeSHAP mean |SHAP|) &amp; Stratified 90% CQR Uncertainty</h2>
+<table>
+  <thead><tr><th>Feature</th><th style="text-align:right">Mean |SHAP| (µg/m³)</th></tr></thead>
+  <tbody><tr><td><strong>Month (cos)</strong> (<code>cos_month</code>)</td><td class='num'>38.282</td></tr>
+<tr><td><strong>BLH</strong> (<code>blh</code>)</td><td class='num'>14.920</td></tr>
+<tr><td><strong>Winter</strong> (<code>is_winter</code>)</td><td class='num'>7.933</td></tr>
+<tr><td><strong>Hour (sin)</strong> (<code>sin_hour</code>)</td><td class='num'>7.655</td></tr>
+<tr><td><strong>AOD</strong> (<code>aod</code>)</td><td class='num'>7.495</td></tr>
+<tr><td><strong>Latitude</strong> (<code>latitude</code>)</td><td class='num'>6.189</td></tr></tbody>
+</table>
+<p><strong>Conformalized Quantile Forest (CQR):</strong> Nominal 90% PI calibrated on <code>n_cal=5,000</code> and evaluated on disjoint <code>n_eval=20,000</code> 2026 test rows. Raw 90% tree coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> via symmetric widening adjustment <code>±32.7 µg/m³</code> (average full interval width <strong>163.2 µg/m³</strong>).</p>
+<table>
+  <thead><tr><th>Stratum (Season / PM₂.₅ Band)</th><th style="text-align:right">Test Samples</th><th style="text-align:right">Empirical Coverage</th><th style="text-align:right">Avg Width (µg/m³)</th></tr></thead>
+  <tbody><tr><td>Winter (Nov-Feb)</td><td class='num'>5,584</td><td class='num'>81.1%</td><td class='num'>253.3</td></tr>
+<tr><td>Summer (Mar-Jun)</td><td class='num'>7,239</td><td class='num'>94.4%</td><td class='num'>137.2</td></tr>
+<tr><td>Monsoon (Jul-Sep)</td><td class='num'>4,919</td><td class='num'>96.6%</td><td class='num'>88.0</td></tr>
+<tr><td>Post-Monsoon (Oct)</td><td class='num'>2,258</td><td class='num'>90.2%</td><td class='num'>187.7</td></tr>
+<tr><td>Good / Sat (&lt;=60)</td><td class='num'>10,441</td><td class='num'>94.6%</td><td class='num'>121.0</td></tr>
+<tr><td>Mod / Poor (61-120)</td><td class='num'>5,349</td><td class='num'>88.2%</td><td class='num'>177.9</td></tr>
+<tr><td>Very Poor (121-250)</td><td class='num'>3,490</td><td class='num'>85.7%</td><td class='num'>241.7</td></tr>
+<tr><td>Severe (&gt;250)</td><td class='num'>720</td><td class='num'>77.2%</td><td class='num'>286.2</td></tr></tbody>
+</table>
 
-        <table>
-            <thead>
-                <tr>
-                    <th>Model Architecture</th>
-                    <th>Feature Regressors</th>
-                    <th>R² Score</th>
-                    <th>RMSE (µg/m³)</th>
-                    <th>MAE (µg/m³)</th>
-                    <th>Deployment Role</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr class="highlight-row">
-                    <td><strong>Random Forest Fusion (Primary)</strong></td>
-                    <td>AOD + Meteorology + Spatial/Temporal Cyclical</td>
-                    <td><strong>0.984</strong></td>
-                    <td><strong>17.51</strong></td>
-                    <td><strong>11.23</strong></td>
-                    <td>Primary 1 km Surface Generator</td>
-                </tr>
-                <tr>
-                    <td><strong>Random Forest Gap-Filling</strong></td>
-                    <td>Meteorology + Spatial/Temporal (AOD Excluded)</td>
-                    <td><strong>0.929</strong></td>
-                    <td><strong>36.98</strong></td>
-                    <td><strong>22.45</strong></td>
-                    <td>Cloud &amp; Haze Fallback</td>
-                </tr>
-                <tr>
-                    <td>Baseline 1 (AOD-Only)</td>
-                    <td>AOD Univariate Linear Regressor</td>
-                    <td>0.412</td>
-                    <td>107.93</td>
-                    <td>80.12</td>
-                    <td>Comparative Benchmark</td>
-                </tr>
-                <tr>
-                    <td>Baseline 2 (Weather-Only)</td>
-                    <td>Weather Multivariate Linear Regressor</td>
-                    <td>0.345</td>
-                    <td>113.82</td>
-                    <td>86.41</td>
-                    <td>Comparative Benchmark</td>
-                </tr>
-            </tbody>
-        </table>
+<h2>5. Hourly Residual-Delta Forecasting (+1h to +24h) &amp; +72h Blending</h2>
+<table>
+  <thead><tr><th>Horizon</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE</th><th style="text-align:right">MAE</th><th style="text-align:right">±σ</th><th style="text-align:right">Test Obs</th><th>Method</th></tr></thead>
+  <tbody><tr><td><strong>+1h</strong></td><td class='num'>0.911</td><td class='num'>21.7</td><td class='num'>12.3</td><td class='num'>±4.8</td><td class='num'>290,989</td><td>Trained RF Delta Model</td></tr>
+<tr><td><strong>+3h</strong></td><td class='num'>0.779</td><td class='num'>34.0</td><td class='num'>20.8</td><td class='num'>±10.2</td><td class='num'>281,722</td><td>Trained RF Delta Model</td></tr>
+<tr><td><strong>+6h</strong></td><td class='num'>0.683</td><td class='num'>40.9</td><td class='num'>26.0</td><td class='num'>±15.2</td><td class='num'>269,993</td><td>Trained RF Delta Model</td></tr>
+<tr><td><strong>+12h</strong></td><td class='num'>0.630</td><td class='num'>44.2</td><td class='num'>28.8</td><td class='num'>±16.1</td><td class='num'>250,933</td><td>Trained RF Delta Model</td></tr>
+<tr><td><strong>+24h</strong></td><td class='num'>0.594</td><td class='num'>46.3</td><td class='num'>30.4</td><td class='num'>±18.7</td><td class='num'>222,541</td><td>Trained RF Delta Model</td></tr>
+<tr><td><strong>+36h..+72h</strong></td><td class='num'>—</td><td class='num'>—</td><td class='num'>—</td><td class='num'>NWP Spread</td><td class='num'>Live API</td><td>20% +24h RF anchor + 80% CAMS/ERA5 NWP</td></tr></tbody>
+</table>
 
-        <p><strong>Impact of Satellite AOD:</strong> Comparing the primary fusion model with the weather-only baseline proves that integrating satellite remote sensing with non-linear tree ensembles reduces root-mean-square prediction error by <strong>84.6%</strong> and accounts for 98.4% of total spatial variance.</p>
+<h2>6. Carbon Intelligence Scope (Climate TRACE v5.11.0 · NCT Delhi IND.25_1)</h2>
+<p>Inventory file <code>emissions_co2e_100yr_v5_11_0.csv</code> covers <strong>NCT of Delhi (IND.25_1)</strong> from <strong>Jan 2021 – Jul 2026</strong> in <strong>Mt CO₂e (100-yr GWP)</strong>: Transport (50.7 Mt, 60.7%), Buildings (17.4 Mt, 20.8%), Power (9.1 Mt, 10.9%), Industry/Manufacturing (4.6 Mt, 5.5%), and Agriculture (1.6 Mt, 2.0%). Combined Insights correlations reflect indicative co-variance, not causality.</p>
 
-        <h2>4. Leave-One-Station-Out (LOSO) Cross-Validation</h2>
-        <table>
-            <thead>
-                <tr>
-                    <th>Monitoring Station</th>
-                    <th>Observed Mean PM₂.₅</th>
-                    <th>Spatial LOSO MAE</th>
-                    <th>Relative Error</th>
-                </tr>
-            </thead>
-            <tbody>
-                <tr><td>Anand Vihar (Site 301)</td><td>186.0 µg/m³</td><td>28.4 µg/m³</td><td>15.2%</td></tr>
-                <tr><td>Jahangirpuri (Site 1423)</td><td>174.0 µg/m³</td><td>24.6 µg/m³</td><td>14.1%</td></tr>
-                <tr><td>Wazirpur Industrial Area</td><td>162.0 µg/m³</td><td>21.8 µg/m³</td><td>13.4%</td></tr>
-                <tr><td>Rohini Urban Residential</td><td>141.0 µg/m³</td><td>18.2 µg/m³</td><td>12.9%</td></tr>
-                <tr><td>Dwarka Sec 8 Corridor</td><td>118.0 µg/m³</td><td>16.5 µg/m³</td><td>13.9%</td></tr>
-                <tr><td>ITO Civic Center</td><td>104.0 µg/m³</td><td>15.1 µg/m³</td><td>14.5%</td></tr>
-                <tr><td>Siri Fort Institutional</td><td>110.0 µg/m³</td><td>14.8 µg/m³</td><td>13.4%</td></tr>
-            </tbody>
-        </table>
-
-        <h2>5. Explainability &amp; Feature Importances (TreeSHAP)</h2>
-        <ol>
-            <li><strong>Satellite AOD (42.8%):</strong> Dominant driver of regional mass aerosol loading.</li>
-            <li><strong>Boundary-Layer Height (24.1%):</strong> Primary physical catalyst of winter pollution spikes via nocturnal thermal inversions.</li>
-            <li><strong>Relative Humidity (12.4%):</strong> Secondary aerosol formation and hygroscopic growth.</li>
-            <li><strong>Wind Vectors U, V (9.2%):</strong> Regional advective dispersion.</li>
-            <li><strong>Cyclical Diurnal &amp; Seasonal Timing (5.9%):</strong> Morning and evening vehicular traffic waves.</li>
-            <li><strong>Ambient Temperature (5.6%):</strong> Seasonal inversion gradients.</li>
-        </ol>
-
-        <h2>6. Dynamic Anomaly Detection</h2>
-        <p>Residuals are computed dynamically as <code>e_t = y_t - y_hat_t</code>. Telemetry points with standardized deviations exceeding <strong>2.5σ</strong> are automatically flagged as severe anomalies. Across the dataset, 3 regional episodic spikes were detected and classified (stubble burning influx, Diwali fireworks, and localized thermal trapping episodes).</p>
-
-        <h2>7. Carbon Intelligence &amp; Sector Emissions</h2>
-        <p>Using Climate TRACE v5.11 asset-level inventories for Delhi-NCR:</p>
-        <ul>
-            <li><strong>Power Generation:</strong> 24.6 Mt CO₂e (38.3%) — Pearson r with PM₂.₅ = <strong>0.68</strong></li>
-            <li><strong>Road Transportation:</strong> 18.0 Mt CO₂e (28.0%) — Pearson r with PM₂.₅ = <strong>0.41</strong></li>
-            <li><strong>Manufacturing &amp; Industry:</strong> 11.8 Mt CO₂e (18.4%) — Pearson r with PM₂.₅ = <strong>0.37</strong></li>
-            <li><strong>Buildings &amp; Residential:</strong> 6.2 Mt CO₂e (9.7%)</li>
-            <li><strong>Solid Waste &amp; Wastewater:</strong> 3.6 Mt CO₂e (5.6%)</li>
-        </ul>
-
-        <div class="callout-box" style="margin-top: 36px; background: #f8fafc; border-color: #cbd5e1; color: #475569;">
-            <strong>System Links:</strong><br>
-            • GitHub Repository: <a href="https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform" target="_blank" style="color:#0f766e;">https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform</a><br>
-            • Live Web Application: <a href="https://abhaykumarchoudhary.github.io/EcoPulse-Air-Quality-Platform/" target="_blank" style="color:#0f766e;">https://abhaykumarchoudhary.github.io/EcoPulse-Air-Quality-Platform/</a>
-        </div>
-    </div>
+<h2>7. Appendix: Verified 51-Station Catalog (51 Stations, 1,094,930 Valid Hours)</h2>
+<table>
+  <thead><tr><th style="text-align:right">#</th><th>Site Key</th><th>Station Name</th><th>Agency</th><th style="text-align:right">Lat</th><th style="text-align:right">Lon</th><th style="text-align:right">CSVs</th><th style="text-align:right">Hours</th><th style="text-align:right">Mean PM₂.₅</th></tr></thead>
+  <tbody><tr><td class='num'>1</td><td><code>site_5024</code></td><td>Alipur</td><td>DPCC</td><td class='num'>28.8157</td><td class='num'>77.1525</td><td class='num'>4</td><td class='num'>32,598</td><td class='num'>97.2</td></tr>
+<tr><td class='num'>2</td><td><code>site_301</code></td><td>Anand Vihar</td><td>DPCC</td><td class='num'>28.6508</td><td class='num'>77.3152</td><td class='num'>4</td><td class='num'>30,986</td><td class='num'>122.8</td></tr>
+<tr><td class='num'>3</td><td><code>site_1420</code></td><td>Ashok Vihar</td><td>DPCC</td><td class='num'>28.6957</td><td class='num'>77.1813</td><td class='num'>4</td><td class='num'>32,729</td><td class='num'>100.9</td></tr>
+<tr><td class='num'>4</td><td><code>site_108</code></td><td>Aya Nagar</td><td>IITM</td><td class='num'>28.4829</td><td class='num'>77.1267</td><td class='num'>4</td><td class='num'>31,723</td><td class='num'>80.3</td></tr>
+<tr><td class='num'>5</td><td><code>site_100409</code></td><td>Badarpur</td><td>DPCC</td><td class='num'>28.5015</td><td class='num'>77.3023</td><td class='num'>1</td><td class='num'>1,348</td><td class='num'>96.0</td></tr>
+<tr><td class='num'>6</td><td><code>site_1560</code></td><td>Bawana</td><td>DPCC</td><td class='num'>28.7758</td><td class='num'>77.0463</td><td class='num'>4</td><td class='num'>32,963</td><td class='num'>117.8</td></tr>
+<tr><td class='num'>7</td><td><code>site_100408</code></td><td>Burari</td><td>DPCC</td><td class='num'>28.7536</td><td class='num'>77.2016</td><td class='num'>1</td><td class='num'>1,374</td><td class='num'>107.8</td></tr>
+<tr><td class='num'>8</td><td><code>site_104</code></td><td>Burari Crossing</td><td>IITM</td><td class='num'>28.7256</td><td class='num'>77.2034</td><td class='num'>4</td><td class='num'>32,266</td><td class='num'>97.6</td></tr>
+<tr><td class='num'>9</td><td><code>site_100410</code></td><td>Chhawla</td><td>DPCC</td><td class='num'>28.5624</td><td class='num'>76.9994</td><td class='num'>2</td><td class='num'>6,177</td><td class='num'>39.3</td></tr>
+<tr><td class='num'>10</td><td><code>site_6079</code></td><td>Commonwealth Complex</td><td>DPCC</td><td class='num'>28.6130</td><td class='num'>77.2797</td><td class='num'>1</td><td class='num'>1,267</td><td class='num'>105.7</td></tr>
+<tr><td class='num'>11</td><td><code>site_118</code></td><td>DTU</td><td>CPCB</td><td class='num'>28.7497</td><td class='num'>77.1163</td><td class='num'>4</td><td class='num'>32,143</td><td class='num'>77.9</td></tr>
+<tr><td class='num'>12</td><td><code>site_6078</code></td><td>Delhi Cantonment</td><td>DPCC</td><td class='num'>28.5961</td><td class='num'>77.1319</td><td class='num'>1</td><td class='num'>5,984</td><td class='num'>28.4</td></tr>
+<tr><td class='num'>13</td><td><code>site_1421</code></td><td>Dr. Karni Singh Range</td><td>DPCC</td><td class='num'>28.4997</td><td class='num'>77.2671</td><td class='num'>4</td><td class='num'>33,117</td><td class='num'>93.2</td></tr>
+<tr><td class='num'>14</td><td><code>site_1422</code></td><td>Dwarka Sec 8</td><td>DPCC</td><td class='num'>28.5769</td><td class='num'>77.0759</td><td class='num'>4</td><td class='num'>33,539</td><td class='num'>101.2</td></tr>
+<tr><td class='num'>15</td><td><code>site_100418</code></td><td>Ghoga</td><td>DPCC</td><td class='num'>28.8428</td><td class='num'>77.0558</td><td class='num'>1</td><td class='num'>1,211</td><td class='num'>96.6</td></tr>
+<tr><td class='num'>16</td><td><code>site_100413</code></td><td>Ghummanhera</td><td>DPCC</td><td class='num'>28.5508</td><td class='num'>76.8907</td><td class='num'>1</td><td class='num'>1,294</td><td class='num'>97.3</td></tr>
+<tr><td class='num'>17</td><td><code>site_6080</code></td><td>IGNOU Maidan Garhi</td><td>DPCC</td><td class='num'>28.4976</td><td class='num'>77.2022</td><td class='num'>1</td><td class='num'>6,183</td><td class='num'>46.2</td></tr>
+<tr><td class='num'>18</td><td><code>site_114</code></td><td>IHBAS Dilshad Garden</td><td>CPCB</td><td class='num'>28.6812</td><td class='num'>77.3025</td><td class='num'>4</td><td class='num'>32,110</td><td class='num'>77.2</td></tr>
+<tr><td class='num'>19</td><td><code>site_117</code></td><td>ITO</td><td>CPCB</td><td class='num'>28.6286</td><td class='num'>77.2410</td><td class='num'>4</td><td class='num'>32,175</td><td class='num'>98.9</td></tr>
+<tr><td class='num'>20</td><td><code>site_1424</code></td><td>JLN Stadium</td><td>DPCC</td><td class='num'>28.5828</td><td class='num'>77.2344</td><td class='num'>4</td><td class='num'>32,719</td><td class='num'>85.7</td></tr>
+<tr><td class='num'>21</td><td><code>site_6076</code></td><td>JNU</td><td>DPCC</td><td class='num'>28.5402</td><td class='num'>77.1662</td><td class='num'>1</td><td class='num'>6,358</td><td class='num'>64.9</td></tr>
+<tr><td class='num'>22</td><td><code>site_1423</code></td><td>Jahangirpuri</td><td>DPCC</td><td class='num'>28.7330</td><td class='num'>77.1720</td><td class='num'>4</td><td class='num'>32,458</td><td class='num'>123.2</td></tr>
+<tr><td class='num'>23</td><td><code>site_100412</code></td><td>Jharoda Kalan</td><td>DPCC</td><td class='num'>28.6476</td><td class='num'>76.9475</td><td class='num'>1</td><td class='num'>1,227</td><td class='num'>85.7</td></tr>
+<tr><td class='num'>24</td><td><code>site_100415</code></td><td>Karala</td><td>DPCC</td><td class='num'>28.7383</td><td class='num'>77.0324</td><td class='num'>1</td><td class='num'>1,283</td><td class='num'>99.7</td></tr>
+<tr><td class='num'>25</td><td><code>site_100407</code></td><td>Maidan Garhi</td><td>DPCC</td><td class='num'>28.4944</td><td class='num'>77.1934</td><td class='num'>1</td><td class='num'>1,304</td><td class='num'>92.3</td></tr>
+<tr><td class='num'>26</td><td><code>site_1425</code></td><td>Major Dhyan Chand Stadium</td><td>DPCC</td><td class='num'>28.6125</td><td class='num'>77.2374</td><td class='num'>4</td><td class='num'>32,560</td><td class='num'>92.1</td></tr>
+<tr><td class='num'>27</td><td><code>site_122</code></td><td>Mandir Marg</td><td>DPCC</td><td class='num'>28.6341</td><td class='num'>77.2005</td><td class='num'>4</td><td class='num'>30,439</td><td class='num'>91.2</td></tr>
+<tr><td class='num'>28</td><td><code>site_1561</code></td><td>Mundka</td><td>DPCC</td><td class='num'>28.6824</td><td class='num'>77.0305</td><td class='num'>4</td><td class='num'>33,049</td><td class='num'>114.7</td></tr>
+<tr><td class='num'>29</td><td><code>site_100423</code></td><td>NIH Narela</td><td>DPCC</td><td class='num'>28.8527</td><td class='num'>77.0928</td><td class='num'>1</td><td class='num'>1,277</td><td class='num'>140.6</td></tr>
+<tr><td class='num'>30</td><td><code>site_115</code></td><td>NSIT Dwarka</td><td>CPCB</td><td class='num'>28.6091</td><td class='num'>77.0325</td><td class='num'>4</td><td class='num'>31,995</td><td class='num'>90.3</td></tr>
+<tr><td class='num'>31</td><td><code>site_6077</code></td><td>NSUT Jaffarpur</td><td>DPCC</td><td class='num'>28.5876</td><td class='num'>76.9128</td><td class='num'>1</td><td class='num'>6,407</td><td class='num'>74.7</td></tr>
+<tr><td class='num'>32</td><td><code>site_1427</code></td><td>Najafgarh</td><td>DPCC</td><td class='num'>28.5727</td><td class='num'>76.9334</td><td class='num'>4</td><td class='num'>31,997</td><td class='num'>80.3</td></tr>
+<tr><td class='num'>33</td><td><code>site_100422</code></td><td>Nangloi</td><td>DPCC</td><td class='num'>28.6819</td><td class='num'>77.0677</td><td class='num'>1</td><td class='num'>1,265</td><td class='num'>113.8</td></tr>
+<tr><td class='num'>34</td><td><code>site_1426</code></td><td>Narela</td><td>DPCC</td><td class='num'>28.8206</td><td class='num'>77.1011</td><td class='num'>4</td><td class='num'>33,671</td><td class='num'>103.7</td></tr>
+<tr><td class='num'>35</td><td><code>site_1429</code></td><td>Nehru Nagar</td><td>DPCC</td><td class='num'>28.5668</td><td class='num'>77.2514</td><td class='num'>4</td><td class='num'>32,933</td><td class='num'>110.9</td></tr>
+<tr><td class='num'>36</td><td><code>site_1428</code></td><td>Okhla Phase 2</td><td>DPCC</td><td class='num'>28.5313</td><td class='num'>77.2707</td><td class='num'>4</td><td class='num'>33,307</td><td class='num'>94.9</td></tr>
+<tr><td class='num'>37</td><td><code>site_1431</code></td><td>Patparganj</td><td>DPCC</td><td class='num'>28.6202</td><td class='num'>77.2877</td><td class='num'>4</td><td class='num'>32,947</td><td class='num'>100.4</td></tr>
+<tr><td class='num'>38</td><td><code>site_125</code></td><td>Punjabi Bagh</td><td>DPCC</td><td class='num'>28.6683</td><td class='num'>77.1167</td><td class='num'>4</td><td class='num'>32,512</td><td class='num'>112.2</td></tr>
+<tr><td class='num'>39</td><td><code>site_1563</code></td><td>Pusa</td><td>DPCC</td><td class='num'>28.6370</td><td class='num'>77.1722</td><td class='num'>4</td><td class='num'>33,024</td><td class='num'>89.3</td></tr>
+<tr><td class='num'>40</td><td><code>site_124</code></td><td>R K Puram</td><td>DPCC</td><td class='num'>28.5648</td><td class='num'>77.1744</td><td class='num'>4</td><td class='num'>32,618</td><td class='num'>110.2</td></tr>
+<tr><td class='num'>41</td><td><code>site_1430</code></td><td>Rohini</td><td>DPCC</td><td class='num'>28.7327</td><td class='num'>77.1188</td><td class='num'>4</td><td class='num'>33,503</td><td class='num'>112.1</td></tr>
+<tr><td class='num'>42</td><td><code>site_113</code></td><td>Shadipur</td><td>CPCB</td><td class='num'>28.6515</td><td class='num'>77.1581</td><td class='num'>4</td><td class='num'>32,368</td><td class='num'>103.6</td></tr>
+<tr><td class='num'>43</td><td><code>site_119</code></td><td>Siri Fort</td><td>CPCB</td><td class='num'>28.5504</td><td class='num'>77.2159</td><td class='num'>5</td><td class='num'>30,468</td><td class='num'>100.0</td></tr>
+<tr><td class='num'>44</td><td><code>site_1432</code></td><td>Sonia Vihar</td><td>DPCC</td><td class='num'>28.7101</td><td class='num'>77.2462</td><td class='num'>4</td><td class='num'>32,811</td><td class='num'>102.1</td></tr>
+<tr><td class='num'>45</td><td><code>site_1562</code></td><td>Sri Aurobindo Marg</td><td>DPCC</td><td class='num'>28.5283</td><td class='num'>77.1893</td><td class='num'>4</td><td class='num'>33,275</td><td class='num'>78.2</td></tr>
+<tr><td class='num'>46</td><td><code>site_6081</code></td><td>Talkatora Garden</td><td>DPCC</td><td class='num'>28.6226</td><td class='num'>77.1939</td><td class='num'>1</td><td class='num'>6,170</td><td class='num'>67.1</td></tr>
+<tr><td class='num'>47</td><td><code>site_100417</code></td><td>Tikri Kalan</td><td>DPCC</td><td class='num'>28.6836</td><td class='num'>76.9682</td><td class='num'>1</td><td class='num'>1,194</td><td class='num'>100.4</td></tr>
+<tr><td class='num'>48</td><td><code>site_100416</code></td><td>Uttam Nagar</td><td>DPCC</td><td class='num'>28.6219</td><td class='num'>77.0580</td><td class='num'>1</td><td class='num'>1,102</td><td class='num'>118.1</td></tr>
+<tr><td class='num'>49</td><td><code>site_100411</code></td><td>Vasundhara Enclave</td><td>DPCC</td><td class='num'>28.6004</td><td class='num'>77.3193</td><td class='num'>1</td><td class='num'>1,314</td><td class='num'>85.8</td></tr>
+<tr><td class='num'>50</td><td><code>site_1435</code></td><td>Vivek Vihar</td><td>DPCC</td><td class='num'>28.6721</td><td class='num'>77.3138</td><td class='num'>4</td><td class='num'>32,916</td><td class='num'>107.7</td></tr>
+<tr><td class='num'>51</td><td><code>site_1434</code></td><td>Wazirpur</td><td>DPCC</td><td class='num'>28.7005</td><td class='num'>77.1656</td><td class='num'>4</td><td class='num'>33,272</td><td class='num'>118.1</td></tr></tbody>
+</table>
 </body>
 </html>
-

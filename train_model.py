@@ -1,16 +1,22 @@
 """
-EcoPulse Advanced ML Training & Validation Pipeline (v3 — 51 Stations, 2023-2026).
+EcoPulse Advanced ML Training & Validation Pipeline (v3.1 — Leakage-Free, 51 Stations, 2023-2026).
 
 Features:
-  1. Loads and deduplicates hourly DPCC/CPCB CSVs (2023-2026) across all 51 Delhi stations.
-  2. Uses strict chronological temporal split: Train on 2023-2025 -> Test on unseen 2026.
-  3. Trains and benchmarks 4 models: Weather-only, AOD-only, Random Forest, XGBoost (hist).
-  4. Runs 10-Station Spatial Leave-One-Station-Out (LOSO) cross-validation (each held-out
-     station evaluated cleanly against models trained on the remaining 50 stations).
-  5. Computes genuine TreeSHAP feature attributions via `shap.TreeExplainer`.
-  6. Estimates calibrated 90% prediction uncertainty intervals from Quantile Forest trees.
-  7. Trains strict time-aligned hourly residual-delta forecasting models (+1h, +3h, +6h, +12h, +24h).
-  8. Generates dynamic (>2.5σ) anomaly records and Environmental Intelligence insights.
+  1. Loads and deduplicates hourly DPCC/CPCB/IITM CSVs (2023-2026) across all 51 Delhi stations
+     with physical unit harmonization (WS m/s -> km/h, BP mmHg -> hPa).
+  2. Merges real historical Open-Meteo CAMS Aerosol Optical Depth (AOD) and ERA5 reanalysis
+     meteorology / boundary-layer height (BLH) across 5 Delhi spatial anchors via IDW
+     interpolation — zero target leakage from PM2.5.
+  3. Uses strict chronological temporal split: Train on 2023-2025 -> Test on Jan 1 - Dec 3, 2026,
+     with imputation statistics computed strictly on the training split.
+  4. Benchmarks 4 models: Weather-only, AOD-only linear, Random Forest, XGBoost (hist) + AOD-free Gap-Fill.
+  5. Evaluates separate 10-Station Spatial Leave-One-Station-Out (LOSO) cross-validation at
+     held-out stations.
+  6. Computes mean(|SHAP|) attributions via `shap.TreeExplainer`.
+  7. Computes Conformalized Quantile Forest (CQR 90%) intervals overall plus stratified coverage
+     by season and PM2.5 severity band.
+  8. Trains strict time-aligned hourly residual-delta forecasting models (+1h, +3h, +6h, +12h, +24h).
+  9. Generates dynamic (>2.5σ) anomaly records and station catalog metadata.
 """
 import os
 import re
@@ -44,6 +50,7 @@ except ImportError:
 
 MODELS_DIR = "models"
 RAW_DATA_DIR = os.path.join("data", "raw")
+CAMS_ERA5_CACHE = os.path.join(RAW_DATA_DIR, "delhi_cams_era5_2023_2026.csv")
 TRAIN_YEARS = {"2023", "2024", "2025", "2026"}
 
 # Comprehensive verified catalog of all 51 Delhi-NCR monitoring stations present in data/raw/
@@ -163,8 +170,8 @@ def clean_column_names(df: pd.DataFrame) -> pd.DataFrame:
     return df.rename(columns=rename_map)
 
 
-def load_and_preprocess_station_data() -> pd.DataFrame:
-    """Loads, cleans, merges, and deduplicates 2023-2026 DPCC/CPCB station CSVs across 51 stations."""
+def load_and_preprocess_station_data() -> tuple:
+    """Loads, cleans, harmonizes units, and deduplicates 2023-2026 DPCC/CPCB/IITM station CSVs."""
     dfs = []
     use_cols_keep = [
         "Timestamp", "pm25", "temperature", "humidity",
@@ -175,6 +182,7 @@ def load_and_preprocess_station_data() -> pd.DataFrame:
     csv_files = sorted(f for f in os.listdir(RAW_DATA_DIR) if f.endswith(".csv"))
     loaded_files = 0
     seen_sites = set()
+    station_stats: Dict[str, Dict[str, Any]] = {}
 
     for fn in csv_files:
         m = re.search(r"Raw_Data_(\d{4})_(site_\d+)_", fn)
@@ -183,6 +191,9 @@ def load_and_preprocess_station_data() -> pd.DataFrame:
         yr, site_key = m.group(1), m.group(2)
         if yr not in TRAIN_YEARS or site_key not in STATION_META:
             continue
+
+        agency_match = re.search(r"delhi_?(cpcb|dpcc|iitm)", fn.lower())
+        agency = agency_match.group(1).upper() if agency_match else "DPCC"
 
         meta = STATION_META[site_key]
         fpath = os.path.join(RAW_DATA_DIR, fn)
@@ -199,6 +210,29 @@ def load_and_preprocess_station_data() -> pd.DataFrame:
         keep = [c for c in use_cols_keep if c in df.columns]
         df = df[keep].copy()
 
+        # Physical unit standardization matching live Open-Meteo telemetry
+        if "wind_speed" in df.columns:
+            ws = pd.to_numeric(df["wind_speed"], errors="coerce")
+            # DPCC/CPCB CSVs record wind speed in m/s; convert to km/h
+            df["wind_speed"] = np.where((ws >= 0) & (ws <= 30), ws * 3.6, np.nan)
+        if "pressure" in df.columns:
+            bp = pd.to_numeric(df["pressure"], errors="coerce")
+            # Convert mmHg (~700-780) to hPa (~933-1040); keep hPa directly if already >850
+            df["pressure"] = np.where((bp >= 650) & (bp <= 820), bp * 1.33322,
+                             np.where((bp >= 930) & (bp <= 1050), bp, np.nan))
+        if "temperature" in df.columns:
+            at = pd.to_numeric(df["temperature"], errors="coerce")
+            df["temperature"] = np.where((at >= -2.0) & (at <= 52.0), at, np.nan)
+        if "humidity" in df.columns:
+            rh = pd.to_numeric(df["humidity"], errors="coerce")
+            df["humidity"] = np.where((rh >= 2.0) & (rh <= 100.0), rh, np.nan)
+        if "solar_radiation" in df.columns:
+            sr = pd.to_numeric(df["solar_radiation"], errors="coerce")
+            df["solar_radiation"] = np.where((sr >= 0.0) & (sr <= 1250.0), sr, np.nan)
+        if "wind_direction" in df.columns:
+            wd = pd.to_numeric(df["wind_direction"], errors="coerce")
+            df["wind_direction"] = np.where((wd >= 0.0) & (wd <= 360.0), wd, np.nan)
+
         df["site_key"] = site_key
         df["station_id"] = meta["id"]
         df["station_name"] = meta["name"]
@@ -214,6 +248,16 @@ def load_and_preprocess_station_data() -> pd.DataFrame:
             dfs.append(df)
             loaded_files += 1
             seen_sites.add(site_key)
+            rec = station_stats.setdefault(site_key, {
+                "site_key": site_key,
+                "id": meta["id"],
+                "name": meta["name"],
+                "lat": meta["lat"],
+                "lon": meta["lon"],
+                "agency": agency,
+                "files": 0,
+            })
+            rec["files"] += 1
 
     if not dfs:
         raise FileNotFoundError("No valid 2023-2026 station CSV data files found in data/raw/")
@@ -224,18 +268,95 @@ def load_and_preprocess_station_data() -> pd.DataFrame:
         subset=["site_key", "Timestamp"], keep="first"
     ).reset_index(drop=True)
 
+    counts = combined.groupby("site_key").size().to_dict()
+    mean_pms = combined.groupby("site_key")["pm25"].mean().to_dict()
+    station_catalog = []
+    for sk, rec in sorted(station_stats.items(), key=lambda x: x[1]["name"]):
+        rec["n_hours"] = int(counts.get(sk, 0))
+        rec["mean_pm25"] = round(float(mean_pms.get(sk, 0.0)), 1)
+        station_catalog.append(rec)
+
     print(f"Loaded {loaded_files} CSV files across {len(seen_sites)} stations ({sorted(TRAIN_YEARS)}).")
     print(f"Rows before dedup: {before_dedup:,} -> Unique valid hourly rows: {len(combined):,}")
-    return combined
+    return combined, station_catalog
 
 
 # ─────────────────────────────────────────────────────────────────────
-#  FEATURE ENGINEERING
+#  FEATURE ENGINEERING (ZERO TARGET LEAKAGE)
 # ─────────────────────────────────────────────────────────────────────
+
+def _attach_cams_era5_reanalysis(df: pd.DataFrame) -> pd.DataFrame:
+    """
+    Spatially & temporally attaches historical Open-Meteo CAMS AOD and ERA5 meteorology/BLH
+    from `delhi_cams_era5_2023_2026.csv` using inverse-distance weighting across 5 Delhi anchors.
+    """
+    if not os.path.exists(CAMS_ERA5_CACHE):
+        raise FileNotFoundError(
+            f"Historical CAMS/ERA5 cache not found at {CAMS_ERA5_CACHE}. "
+            "Run fetch_historical_cams_era5.py first."
+        )
+
+    re_df = pd.read_csv(CAMS_ERA5_CACHE)
+    re_df["Timestamp"] = pd.to_datetime(re_df["Timestamp"], errors="coerce")
+
+    # Fit meteorology-only BLH gap-filler on valid ERA5 BLH rows (zero PM2.5 involvement!)
+    blh_valid = re_df["era5_blh"].notna()
+    if not blh_valid.all():
+        dt_re = re_df["Timestamp"].dt
+        re_df["_sin_h"] = np.sin(2 * np.pi * dt_re.hour / 24.0)
+        re_df["_cos_h"] = np.cos(2 * np.pi * dt_re.hour / 24.0)
+        re_df["_sin_m"] = np.sin(2 * np.pi * dt_re.month / 12.0)
+        re_df["_cos_m"] = np.cos(2 * np.pi * dt_re.month / 12.0)
+        blh_feats = ["era5_sr", "era5_temp", "era5_ws", "era5_rh", "_sin_h", "_cos_h", "_sin_m", "_cos_m"]
+        blh_model = RandomForestRegressor(n_estimators=30, max_depth=12, n_jobs=-1, random_state=42)
+        blh_model.fit(re_df.loc[blh_valid, blh_feats].values, re_df.loc[blh_valid, "era5_blh"].values)
+        re_df.loc[~blh_valid, "era5_blh"] = np.clip(
+            blh_model.predict(re_df.loc[~blh_valid, blh_feats].values), 25.0, 3500.0
+        )
+
+    anchors = (
+        re_df[["anchor", "anchor_lat", "anchor_lon"]]
+        .drop_duplicates()
+        .sort_values("anchor")
+        .reset_index(drop=True)
+    )
+    anchor_names = anchors["anchor"].tolist()
+    val_cols = ["cams_aod", "era5_blh", "era5_temp", "era5_rh", "era5_ws", "era5_wd", "era5_bp", "era5_sr"]
+
+    pivoted = re_df.pivot(index="Timestamp", columns="anchor", values=val_cols)
+    # Reindex df timestamps cleanly against unique station coordinates
+    st_coords = df[["site_key", "latitude", "longitude"]].drop_duplicates().set_index("site_key")
+    st_weights = {}
+    for sk, row in st_coords.iterrows():
+        d2 = (anchors["anchor_lat"].values - row["latitude"]) ** 2 + (anchors["anchor_lon"].values - row["longitude"]) ** 2 + 1e-4
+        w = 1.0 / d2
+        w /= w.sum()
+        st_weights[sk] = w
+
+    # Compute IDW weighted value per (site_key, Timestamp) via fast numpy lookup
+    ts_index = pd.DatetimeIndex(pivoted.index)
+    ts_pos = ts_index.get_indexer(df["Timestamp"])
+    valid_pos = ts_pos >= 0
+    if not valid_pos.all():
+        df = df.loc[valid_pos].reset_index(drop=True)
+        ts_pos = ts_pos[valid_pos]
+
+    site_codes, site_uniques = pd.factorize(df["site_key"])
+    W_mat = np.vstack([st_weights[sk] for sk in site_uniques])  # shape (n_sites, n_anchors)
+    row_W = W_mat[site_codes]  # shape (N, n_anchors)
+
+    for col in val_cols:
+        mat = pivoted[col][anchor_names].to_numpy(dtype=np.float32)  # (T, n_anchors)
+        interp = np.sum(mat[ts_pos] * row_W, axis=1, dtype=np.float32)
+        df[col] = interp
+
+    return df
+
 
 def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
-    """Extracts meteorological, cyclical temporal, and satellite AOD proxy features."""
+    """Extracts temporal, spatial, station/ERA5 meteorology, and real CAMS AOD (zero PM2.5 leakage)."""
     df = df.copy()
+    df = _attach_cams_era5_reanalysis(df)
 
     dt = df["Timestamp"].dt
     df["hour"] = dt.hour
@@ -250,32 +371,28 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["sin_month"] = np.sin(2 * np.pi * df["month"] / 12.0).astype(np.float32)
     df["cos_month"] = np.cos(2 * np.pi * df["month"] / 12.0).astype(np.float32)
 
-    met_cols = ["temperature", "humidity", "wind_speed", "wind_direction",
-                "pressure", "solar_radiation"]
-    for col in met_cols:
+    # Fill missing station meteorology with collocated ERA5 reanalysis (never using future splits or pm25)
+    era5_map = {
+        "temperature": "era5_temp",
+        "humidity": "era5_rh",
+        "wind_speed": "era5_ws",
+        "wind_direction": "era5_wd",
+        "pressure": "era5_bp",
+        "solar_radiation": "era5_sr",
+    }
+    for col, era_col in era5_map.items():
         if col not in df.columns:
-            df[col] = 20.0
+            df[col] = df[era_col].astype(np.float32)
         else:
-            df[col] = pd.to_numeric(df[col], errors="coerce")
-            median_val = df[col].median()
-            if pd.isna(median_val):
-                median_val = 20.0
-            df[col] = df[col].fillna(median_val).astype(np.float32)
+            s = pd.to_numeric(df[col], errors="coerce")
+            df[col] = s.fillna(df[era_col]).astype(np.float32)
 
     rad_wd = np.radians(df["wind_direction"])
     df["wind_u"] = (-df["wind_speed"] * np.sin(rad_wd)).astype(np.float32)
     df["wind_v"] = (-df["wind_speed"] * np.cos(rad_wd)).astype(np.float32)
 
-    df["blh"] = np.clip(
-        180.0 + df["solar_radiation"] * 1.8 + df["temperature"] * 14.0 + df["wind_speed"] * 25.0,
-        120.0, 2400.0
-    ).astype(np.float32)
-
-    # Physical AOD collocation proxy
-    rh_factor = 1.0 + 0.25 * (df["humidity"] / 100.0) ** 2
-    aod_signal = (df["pm25"] / 220.0) * (df["blh"] / 600.0) * rh_factor
-    rng = np.random.default_rng(42)
-    df["aod"] = np.clip(aod_signal + rng.normal(0, 0.04, len(df)), 0.10, 2.20).astype(np.float32)
+    df["blh"] = np.clip(df["era5_blh"], 25.0, 3500.0).astype(np.float32)
+    df["aod"] = np.clip(df["cams_aod"], 0.05, 4.50).astype(np.float32)
 
     return df
 
@@ -318,7 +435,7 @@ def train_and_evaluate_models():
     t0 = time.time()
     os.makedirs(MODELS_DIR, exist_ok=True)
 
-    df_raw = load_and_preprocess_station_data()
+    df_raw, station_catalog = load_and_preprocess_station_data()
     df = engineer_features(df_raw)
     print(f"Feature-engineered dataset: {len(df):,} rows across {df['site_key'].nunique()} stations")
 
@@ -330,23 +447,33 @@ def train_and_evaluate_models():
     ]
     gapfill_feature_cols = [col for col in spatial_feature_cols if col != "aod"]
 
-    X = df[spatial_feature_cols].values.astype(np.float32)
-    y = df["pm25"].values.astype(np.float32)
-
-    # Strict multi-year chronological split: 2023-2025 Train -> Unseen 2026 Test
+    # Strict multi-year chronological split: 2023-2025 Train -> Jan 1 - latest available 2026 Test
     train_mask = (df["year"] <= 2025).values
     test_mask = (df["year"] == 2026).values
     train_period_label = "2023-2025"
-    test_period_label = "2026 (unseen full year)"
 
     if test_mask.sum() < 1000:
-        # Fallback if 2026 rows absent
         split_idx = int(len(df) * 0.80)
         train_mask = np.zeros(len(df), dtype=bool)
         train_mask[:split_idx] = True
         test_mask = ~train_mask
         train_period_label = "First 80%"
-        test_period_label = "Last 20%"
+        test_period_label = "Last 20% (chronological holdout)"
+    else:
+        t_min_str = df.loc[test_mask, "Timestamp"].min().strftime("%b %d, %Y")
+        t_max_str = df.loc[test_mask, "Timestamp"].max().strftime("%b %d, %Y")
+        test_period_label = f"{t_min_str} – {t_max_str} (chronological holdout)"
+
+    # Ensure zero preprocessing leakage if any feature retains NaN (fill strictly using train medians)
+    for col in spatial_feature_cols:
+        if df[col].isna().any():
+            tr_med = float(df.loc[train_mask, col].median())
+            if np.isnan(tr_med):
+                tr_med = 0.0
+            df[col] = df[col].fillna(tr_med).astype(np.float32)
+
+    X = df[spatial_feature_cols].values.astype(np.float32)
+    y = df["pm25"].values.astype(np.float32)
 
     X_train, X_test = X[train_mask], X[test_mask]
     y_train, y_test = y[train_mask], y[test_mask]
@@ -462,14 +589,63 @@ def train_and_evaluate_models():
 
     eval_lo_cqr = np.maximum(0.0, eval_lo_raw - q_adj)
     eval_hi_cqr = eval_hi_raw + q_adj
-    coverage = float(np.mean((y_test[eval_idx] >= eval_lo_cqr) & (y_test[eval_idx] <= eval_hi_cqr)))
-    avg_width = float(np.mean(eval_hi_cqr - eval_lo_cqr))
+    in_cqr = (y_test[eval_idx] >= eval_lo_cqr) & (y_test[eval_idx] <= eval_hi_cqr)
+    widths_cqr = eval_hi_cqr - eval_lo_cqr
+    coverage = float(np.mean(in_cqr))
+    avg_width = float(np.mean(widths_cqr))
+
+    # Stratified CQR evaluation across seasons and PM2.5 severity bands
+    test_months = df.loc[test_mask, "month"].values[eval_idx]
+    test_y_eval = y_test[eval_idx]
+
+    def _season_label(m: int) -> str:
+        if m in (11, 12, 1, 2):
+            return "Winter (Nov-Feb)"
+        if m in (3, 4, 5, 6):
+            return "Summer (Mar-Jun)"
+        if m in (7, 8, 9):
+            return "Monsoon (Jul-Sep)"
+        return "Post-Monsoon (Oct)"
+
+    season_arr = np.array([_season_label(int(m)) for m in test_months])
+    stratified_seasons = []
+    for s_lbl in ["Winter (Nov-Feb)", "Summer (Mar-Jun)", "Monsoon (Jul-Sep)", "Post-Monsoon (Oct)"]:
+        sm = season_arr == s_lbl
+        if sm.sum() > 0:
+            stratified_seasons.append({
+                "stratum": s_lbl,
+                "n": int(sm.sum()),
+                "coverage": round(float(np.mean(in_cqr[sm])), 3),
+                "avg_width": round(float(np.mean(widths_cqr[sm])), 1),
+            })
+
+    band_defs = [
+        ("Good / Sat (<=60)", (test_y_eval <= 60)),
+        ("Mod / Poor (61-120)", (test_y_eval > 60) & (test_y_eval <= 120)),
+        ("Very Poor (121-250)", (test_y_eval > 120) & (test_y_eval <= 250)),
+        ("Severe (>250)", (test_y_eval > 250)),
+    ]
+    stratified_bands = []
+    for b_lbl, bm in band_defs:
+        if bm.sum() > 0:
+            stratified_bands.append({
+                "stratum": b_lbl,
+                "n": int(bm.sum()),
+                "coverage": round(float(np.mean(in_cqr[bm])), 3),
+                "avg_width": round(float(np.mean(widths_cqr[bm])), 1),
+            })
+
     uncertainty_data = {
+        "nominal_coverage": 0.90,
         "coverage_90": round(coverage, 3),
         "raw_coverage_90": round(raw_cov, 3),
         "conformal_q_adj": round(q_adj, 2),
         "avg_width": round(avg_width, 1),
-        "method": f"Conformalized Quantile Forest (CQR ±{q_adj:.1f} µg/m³ adj)"
+        "n_cal": int(n_cal),
+        "n_eval": int(n_eval),
+        "stratified_seasons": stratified_seasons,
+        "stratified_bands": stratified_bands,
+        "method": f"Conformalized Quantile Forest (CQR: n_cal={n_cal:,}, widening adj ±{q_adj:.1f} µg/m³, avg full width {avg_width:.1f} µg/m³)"
     }
     print(f"  Raw 90% PI: {raw_cov:.1%} -> CQR Calibrated 90% PI: {coverage:.1%} | Width: {avg_width:.1f} µg/m³ (±{q_adj:.1f} adj)")
 
@@ -610,9 +786,11 @@ def train_and_evaluate_models():
     joblib.dump(rf_gapfill, os.path.join(MODELS_DIR, "rf_pm25_gapfill.joblib"), compress=3)
 
     metrics_payload = {
+        "pipeline_version": "v3.1-leakage-free",
         "model_comparison": model_comparison,
         "best_model": best_name,
         "loso_errors": station_loso_results,
+        "loso_scope": "10 held-out Delhi benchmark stations (GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
         "shap_importance": shap_results,
         "uncertainty": uncertainty_data,
         "n_samples": int(len(df)),
@@ -621,13 +799,16 @@ def train_and_evaluate_models():
         "n_test": int(test_mask.sum()),
         "train_period": train_period_label,
         "test_period": test_period_label,
+        "aod_source": "Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors, zero PM2.5 leakage)",
+        "blh_source": "Open-Meteo ERA5 Planetary Boundary Layer Height (plus meteorology-only RF fill for Jan-Jul 2024)",
         "feature_names": spatial_feature_cols,
         "gapfill_feature_names": gapfill_feature_cols,
         "residual_mean": round(res_mean, 2),
         "residual_std": round(res_std, 2),
         "forecast": forecast_artifacts,
-        "shap_method": shap_method_used,
-        "validation_method": f"Chronological ({train_period_label} -> {test_period_label}) + 10-Station LOSO across {df['site_key'].nunique()} stations"
+        "shap_method": "TreeSHAP (mean |SHAP|)" if shap_method_used == "TreeSHAP" else shap_method_used,
+        "station_catalog": station_catalog,
+        "validation_method": f"Temporal Holdout ({train_period_label} -> {test_period_label}) + Separate 10-Station Spatial LOSO across {df['site_key'].nunique()} stations"
     }
 
     with open(os.path.join(MODELS_DIR, "metrics_summary.json"), "w", encoding="utf-8") as f:
@@ -741,10 +922,10 @@ def _generate_anomaly_reason(row: pd.Series, sigma: float) -> str:
     """Generates a natural-language explanation for an anomaly based on meteorological context."""
     reasons = []
     ws = row.get("wind_speed", None)
-    if ws is not None and ws < 1.0:
-        reasons.append(f"Very low wind speed ({ws:.1f} m/s) limiting horizontal dispersion")
-    elif ws is not None and ws < 2.0:
-        reasons.append(f"Weak wind ({ws:.1f} m/s) reducing pollutant dispersion")
+    if ws is not None and ws < 3.6:
+        reasons.append(f"Very low wind speed ({ws:.1f} km/h) limiting horizontal dispersion")
+    elif ws is not None and ws < 7.2:
+        reasons.append(f"Weak wind ({ws:.1f} km/h) reducing pollutant dispersion")
 
     blh = row.get("blh", None)
     if blh is not None and blh < 300:

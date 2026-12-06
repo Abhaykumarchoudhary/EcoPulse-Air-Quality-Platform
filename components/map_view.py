@@ -594,7 +594,7 @@ def render_leaflet_fused_map(
             <!-- Bottom Left Legend -->
             <div class="map-legend-box">
                 <div class="legend-title">
-                    <span>PM<sub>2.5</sub> (µg/m³) · 1 km Surface</span>
+                    <span>PM<sub>2.5</sub> (µg/m³) · Urban Delhi Grid (32×32)</span>
                 </div>
                 <div class="legend-swatches">
                     <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
@@ -967,7 +967,7 @@ def render_leaflet_fused_map(
                     }}
                 }}
                 timeEl.innerText = f.full_label;
-                metEl.innerText = 'Wind ' + f.wind_speed + ' km/h (' + f.wind_direction + '°) · BLH ' + Math.round(f.blh) + ' m';
+                metEl.innerText = 'Wind ' + f.wind_speed + ' km/h (' + f.wind_direction + '°) · BLH ' + Math.round(f.blh) + ' m · ' + f.source;
 
                 var mCat = getAqiCat(f.mean_pm25);
                 pmPillEl.style.background = mCat.bg;
@@ -981,7 +981,7 @@ def render_leaflet_fused_map(
                 }});
 
                 // Update top-left HUD summary for selected time cursor
-                hudTitle.innerText = f.is_forecast ? ('Delhi-NCR (' + f.short_label + ' Forecast)') : 'Delhi-NCR 1 km Live';
+                hudTitle.innerText = f.is_forecast ? ('Urban Delhi Grid (' + f.short_label + ' Forecast)') : 'Urban Delhi Grid (1,024 cells)';
                 hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{f.mean_pm25}} µg/m³ (${{mCat.name}})</span>`;
                 hudAod.innerText = f.aod + ' (CAMS/AOD)';
                 hudSigma.innerText = '± ' + f.uncertainty_sigma + ' µg/m³';

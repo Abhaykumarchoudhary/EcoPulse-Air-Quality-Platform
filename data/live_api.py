@@ -385,6 +385,32 @@ def _fetch_openaq_v3_stations(api_key: str) -> Optional[List[Dict[str, Any]]]:
     return None
 
 
+def _deduplicate_stations(stations: List[Dict[str, Any]], min_dist_deg: float = 0.008) -> List[Dict[str, Any]]:
+    """Removes overlapping station pins within ~0.85 km or matching normalized names, keeping primary order."""
+    deduped: List[Dict[str, Any]] = []
+    seen_names = set()
+    for st_item in stations:
+        norm_name = "".join(ch for ch in st_item.get("name", "").lower() if ch.isalnum())
+        lat = float(st_item.get("lat", 0.0))
+        lon = float(st_item.get("lon", 0.0))
+        if norm_name and norm_name in seen_names:
+            continue
+        is_close = any(
+            ((lat - float(ex["lat"])) ** 2 + (lon - float(ex["lon"])) ** 2) ** 0.5 < min_dist_deg
+            for ex in deduped
+        )
+        if is_close:
+            continue
+        if norm_name:
+            seen_names.add(norm_name)
+        deduped.append(st_item)
+    if deduped:
+        max_idx = int(np.argmax([s["pm25"] for s in deduped]))
+        for i, s in enumerate(deduped):
+            s["is_worst"] = bool(i == max_idx)
+    return deduped
+
+
 @st.cache_data(ttl=600, show_spinner=False)
 def fetch_live_station_readings(
     openaq_api_key: Optional[str] = None,
@@ -394,7 +420,8 @@ def fetch_live_station_readings(
     """
     Fetches real-time sensor readings for monitoring stations across Delhi-NCR.
     Priority order:
-    1. Live API mode (or force_live_api=True): Official CPCB telemetry via WAQI API
+    1. Live API mode (or force_live_api=True): Official CPCB telemetry via WAQI API,
+       merged with non-overlapping OpenAQ v3 live sensors (>0.85 km separation).
     2. Secondary Live API: OpenAQ v3 live Delhi stations (OPENAQ_API_KEY)
     3. Benchmark mode (when force_live_api=False): Local CSVs if present
     4. Fallback: Open-Meteo multi-coordinate telemetry
@@ -410,23 +437,26 @@ def fetch_live_station_readings(
             os.environ.get("WAQI_API_TOKEN") or 
             ""
         ).strip()
-        
-        if active_waqi_token:
-            waqi_stations = _fetch_waqi_bounds_stations(active_waqi_token)
-            if waqi_stations:
-                return waqi_stations
-
-        # 2. Secondary live hardware network via OpenAQ v3
         active_openaq_key = (
             openaq_api_key or
             (st.session_state.get("openaq_key") if hasattr(st, "session_state") else None) or
             os.environ.get("OPENAQ_API_KEY") or
             ""
         ).strip()
+
+        waqi_stations = _fetch_waqi_bounds_stations(active_waqi_token) if active_waqi_token else None
+        if waqi_stations:
+            if active_openaq_key:
+                oaq_stations = _fetch_openaq_v3_stations(active_openaq_key)
+                if oaq_stations:
+                    return _deduplicate_stations(waqi_stations + oaq_stations)
+            return _deduplicate_stations(waqi_stations)
+
+        # 2. Secondary live hardware network via OpenAQ v3
         if active_openaq_key:
             oaq_stations = _fetch_openaq_v3_stations(active_openaq_key)
             if oaq_stations:
-                return oaq_stations
+                return _deduplicate_stations(oaq_stations)
 
     # 2. In Benchmark mode (when not forced to live APIs), load local raw CPCB CSV files
     if not force_live_api:
@@ -583,8 +613,8 @@ def fetch_live_forecast_data() -> Dict[str, Any]:
 
 def generate_live_grid(base_grid: List[Dict[str, Any]], live_pm: float, live_aod: float, live_weather: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
-    Adjusts the 14x14 1 km PM2.5 grid according to the live regional PM2.5,
-    live satellite AOD, and meteorological wind speed.
+    Adjusts the 32x32 (1,024-cell) urban Delhi prediction grid according to the live regional PM2.5,
+    live CAMS aerosol optical depth (AOD), and meteorological wind speed.
     """
     base_mean = 112.0
     scale_factor = max(0.4, min(2.5, live_pm / base_mean))
@@ -918,14 +948,14 @@ def build_map_prediction_frames(
         cams_pm = _lookup_hourly_value(aq_hourly, "pm2_5", target_iso, live_pm)
         cams_aod = _lookup_hourly_value(aq_hourly, "aerosol_optical_depth", target_iso, live_aod)
 
-        # Blend ML residual-delta forecast (strongest up to +24h) + CAMS + BLH dispersion modifier
+        # Blend ML residual-delta forecast (trained strictly for +1h..+24h) + Open-Meteo CAMS NWP (+36h..+72h CAMS-dominated)
         ml_pred_pm, ml_std = _interp_ml(h)
         if h <= 24:
             blended_pm = 0.55 * ml_pred_pm + 0.45 * cams_pm
-            src_label = "RF Lag Model + Open-Meteo CAMS"
+            src_label = "RF Delta (+1h..+24h) + CAMS"
         else:
             blended_pm = 0.20 * ml_pred_pm + 0.80 * cams_pm
-            src_label = "Open-Meteo CAMS + ERA5"
+            src_label = "Open-Meteo CAMS+ERA5 NWP (20% +24h RF anchor)"
 
         # Physical BLH/wind modulation factor normalized smoothly around current baseline
         ratio_core = float(np.clip(blended_pm / max(live_pm, 15.0), 0.35, 2.8))

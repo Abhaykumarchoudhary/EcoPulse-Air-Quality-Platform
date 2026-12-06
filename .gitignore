@@ -41,3 +41,4 @@ scratch/
 # Large local station training CSV datasets (downloaded locally into data/raw/)
 data/raw/Raw_Data_*.csv
 data/raw/cpcb_stations.csv
+data/raw/delhi_cams_era5_*.csv

@@ -11,6 +11,7 @@ from utils.chart_helpers import (
     render_carbon_coal_scenario
 )
 from data.carbon_data import (
+    CARBON_METADATA,
     SECTOR_EMISSIONS,
     get_sector_emissions,
     get_sector_forecast_data,
@@ -21,15 +22,21 @@ def render_carbon_page():
     # Top Header
     render_top_header(
         title="Carbon",
-        subtitle="Sector-level greenhouse gas emissions and multi-model forecasting for Delhi-NCR",
-        date_str="Dec 2024"
+        subtitle=f"Sector-level GHG emissions for {CARBON_METADATA['geography']} ({CARBON_METADATA['period']}) · {CARBON_METADATA['unit']}",
+        date_str="Jul 2026"
     )
+    st.markdown(f"""
+    <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:8px 14px; margin-bottom:12px; font-size:11.5px; color:#475569;">
+        <strong>📊 Inventory Scope:</strong> {CARBON_METADATA['source']} · <strong>Geography:</strong> {CARBON_METADATA['geography']} ·
+        <strong>Coverage:</strong> {CARBON_METADATA['period']} · <strong>Units:</strong> {CARBON_METADATA['unit']}
+    </div>
+    """, unsafe_allow_html=True)
     
     # State initialization for Carbon page
     if "carbon_sector" not in st.session_state:
         st.session_state["carbon_sector"] = "Power"
     if "carbon_years" not in st.session_state:
-        st.session_state["carbon_years"] = (2021, 2025)
+        st.session_state["carbon_years"] = (2021, 2026)
     if "carbon_models" not in st.session_state:
         st.session_state["carbon_models"] = ["Prophet", "XGBoost", "Naive"]
     if "coal_reduction_pct" not in st.session_state:
@@ -37,11 +44,14 @@ def render_carbon_page():
 
     f_col1, f_col2, f_col3 = st.columns([30, 38, 32])
     
+    sector_choices = ["Transport", "Buildings", "Power", "Industry", "Agriculture"]
+    if st.session_state["carbon_sector"] not in sector_choices:
+        st.session_state["carbon_sector"] = "Power"
     with f_col1:
-        sec_idx = ["Power", "Transport", "Industry", "Buildings", "Waste"].index(st.session_state["carbon_sector"])
+        sec_idx = sector_choices.index(st.session_state["carbon_sector"])
         sel_sec = st.selectbox(
             "Sector Filter",
-            ["Power", "Transport", "Industry", "Buildings", "Waste"],
+            sector_choices,
             index=sec_idx,
             format_func=lambda s: f"Sector · {s}",
             label_visibility="collapsed",
@@ -54,7 +64,7 @@ def render_carbon_page():
         st.markdown(f"<div style='font-size:11px; font-weight:700; color:#64748b; margin-bottom:2px;'>Years {yr_start} — {yr_end}</div>", unsafe_allow_html=True)
         years_range = st.slider(
             "Years Range",
-            min_value=2015,
+            min_value=2021,
             max_value=2026,
             value=st.session_state["carbon_years"],
             label_visibility="collapsed",

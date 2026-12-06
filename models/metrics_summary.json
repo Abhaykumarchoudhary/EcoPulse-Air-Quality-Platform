@@ -1,158 +1,217 @@
 {
+  "pipeline_version": "v3.1-leakage-free",
   "model_comparison": [
     {
       "name": "Weather-only",
-      "r2": 0.11,
-      "rmse": 68.9,
-      "mae": 51.6,
+      "r2": 0.14,
+      "rmse": 67.7,
+      "mae": 50.8,
       "is_best": false
     },
     {
       "name": "AOD-only linear",
-      "r2": 0.64,
-      "rmse": 43.6,
-      "mae": 26.0,
+      "r2": 0.0,
+      "rmse": 75.9,
+      "mae": 60.3,
       "is_best": false
     },
     {
       "name": "Random Forest",
-      "r2": 0.97,
-      "rmse": 11.8,
-      "mae": 6.2,
-      "is_best": true
+      "r2": 0.26,
+      "rmse": 62.9,
+      "mae": 42.2,
+      "is_best": false
     },
     {
       "name": "XGBoost",
-      "r2": 0.97,
-      "rmse": 12.1,
-      "mae": 6.6,
-      "is_best": false
+      "r2": 0.26,
+      "rmse": 62.8,
+      "mae": 41.8,
+      "is_best": true
     }
   ],
-  "best_model": "Random Forest",
+  "best_model": "XGBoost",
   "loso_errors": [
     {
       "station": "Anand Vihar",
-      "mae": 12.4,
-      "r2": 0.877,
+      "mae": 44.9,
+      "r2": 0.551,
       "is_worst": true,
       "color": "#f59e0b"
     },
     {
       "station": "Jahangirpuri",
-      "mae": 7.3,
-      "r2": 0.983,
+      "mae": 39.9,
+      "r2": 0.648,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "ITO",
-      "mae": 6.8,
-      "r2": 0.979,
+      "mae": 31.1,
+      "r2": 0.642,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Wazirpur",
-      "mae": 7.4,
-      "r2": 0.98,
+      "mae": 36.6,
+      "r2": 0.684,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Rohini",
-      "mae": 7.2,
-      "r2": 0.977,
+      "mae": 36.6,
+      "r2": 0.666,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Dwarka Sec 8",
-      "mae": 6.3,
-      "r2": 0.985,
+      "mae": 33.5,
+      "r2": 0.63,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Punjabi Bagh",
-      "mae": 7.2,
-      "r2": 0.982,
+      "mae": 36.8,
+      "r2": 0.654,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "R K Puram",
-      "mae": 7.0,
-      "r2": 0.983,
+      "mae": 37.3,
+      "r2": 0.597,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Okhla Phase 2",
-      "mae": 6.5,
-      "r2": 0.987,
+      "mae": 29.2,
+      "r2": 0.735,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Bawana",
-      "mae": 7.3,
-      "r2": 0.979,
+      "mae": 40.9,
+      "r2": 0.564,
       "is_worst": false,
       "color": "#0f766e"
     }
   ],
+  "loso_scope": "10 held-out Delhi benchmark stations (GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
   "shap_importance": [
     {
-      "feature": "AOD",
-      "importance": 56.991,
-      "color": "#0f766e",
-      "description": "aod"
-    },
-    {
-      "feature": "BLH",
-      "importance": 22.802,
-      "color": "#64748b",
-      "description": "blh"
-    },
-    {
-      "feature": "Humidity",
-      "importance": 2.605,
-      "color": "#64748b",
-      "description": "humidity"
-    },
-    {
-      "feature": "Solar Radiation",
-      "importance": 0.744,
-      "color": "#64748b",
-      "description": "solar_radiation"
-    },
-    {
       "feature": "Month (cos)",
-      "importance": 0.24,
+      "importance": 38.282,
       "color": "#64748b",
       "description": "cos_month"
     },
     {
-      "feature": "Month (sin)",
-      "importance": 0.177,
+      "feature": "BLH",
+      "importance": 14.92,
       "color": "#64748b",
-      "description": "sin_month"
+      "description": "blh"
+    },
+    {
+      "feature": "Winter",
+      "importance": 7.933,
+      "color": "#64748b",
+      "description": "is_winter"
+    },
+    {
+      "feature": "Hour (sin)",
+      "importance": 7.655,
+      "color": "#64748b",
+      "description": "sin_hour"
+    },
+    {
+      "feature": "AOD",
+      "importance": 7.495,
+      "color": "#0f766e",
+      "description": "aod"
+    },
+    {
+      "feature": "Latitude",
+      "importance": 6.189,
+      "color": "#64748b",
+      "description": "latitude"
     }
   ],
   "uncertainty": {
-    "coverage_90": 0.903,
-    "raw_coverage_90": 0.651,
-    "conformal_q_adj": 5.51,
-    "avg_width": 27.0,
-    "method": "Conformalized Quantile Forest (CQR \u00b15.5 \u00b5g/m\u00b3 adj)"
+    "nominal_coverage": 0.9,
+    "coverage_90": 0.907,
+    "raw_coverage_90": 0.556,
+    "conformal_q_adj": 32.7,
+    "avg_width": 163.2,
+    "n_cal": 5000,
+    "n_eval": 20000,
+    "stratified_seasons": [
+      {
+        "stratum": "Winter (Nov-Feb)",
+        "n": 5584,
+        "coverage": 0.811,
+        "avg_width": 253.3
+      },
+      {
+        "stratum": "Summer (Mar-Jun)",
+        "n": 7239,
+        "coverage": 0.944,
+        "avg_width": 137.2
+      },
+      {
+        "stratum": "Monsoon (Jul-Sep)",
+        "n": 4919,
+        "coverage": 0.966,
+        "avg_width": 88.0
+      },
+      {
+        "stratum": "Post-Monsoon (Oct)",
+        "n": 2258,
+        "coverage": 0.902,
+        "avg_width": 187.7
+      }
+    ],
+    "stratified_bands": [
+      {
+        "stratum": "Good / Sat (<=60)",
+        "n": 10441,
+        "coverage": 0.946,
+        "avg_width": 121.0
+      },
+      {
+        "stratum": "Mod / Poor (61-120)",
+        "n": 5349,
+        "coverage": 0.882,
+        "avg_width": 177.9
+      },
+      {
+        "stratum": "Very Poor (121-250)",
+        "n": 3490,
+        "coverage": 0.857,
+        "avg_width": 241.7
+      },
+      {
+        "stratum": "Severe (>250)",
+        "n": 720,
+        "coverage": 0.772,
+        "avg_width": 286.2
+      }
+    ],
+    "method": "Conformalized Quantile Forest (CQR: n_cal=5,000, widening adj \u00b132.7 \u00b5g/m\u00b3, avg full width 163.2 \u00b5g/m\u00b3)"
   },
   "n_samples": 1094930,
   "n_stations": 51,
   "n_train": 797975,
   "n_test": 296955,
   "train_period": "2023-2025",
-  "test_period": "2026 (unseen full year)",
+  "test_period": "Jan 01, 2026 \u2013 Dec 03, 2026 (chronological holdout)",
+  "aod_source": "Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors, zero PM2.5 leakage)",
+  "blh_source": "Open-Meteo ERA5 Planetary Boundary Layer Height (plus meteorology-only RF fill for Jan-Jul 2024)",
   "feature_names": [
     "aod",
     "blh",
@@ -188,43 +247,43 @@
     "longitude",
     "is_winter"
   ],
-  "residual_mean": -0.69,
-  "residual_std": 11.79,
+  "residual_mean": -21.88,
+  "residual_std": 58.88,
   "forecast": {
     "horizons": {
       "+1h": {
-        "r2": 0.91,
-        "rmse": 21.8,
-        "mae": 12.5,
-        "avg_uncertainty": 4.6,
+        "r2": 0.911,
+        "rmse": 21.7,
+        "mae": 12.3,
+        "avg_uncertainty": 4.8,
         "n_test": 290989
       },
       "+3h": {
-        "r2": 0.776,
-        "rmse": 34.3,
-        "mae": 21.1,
+        "r2": 0.779,
+        "rmse": 34.0,
+        "mae": 20.8,
         "avg_uncertainty": 10.2,
         "n_test": 281722
       },
       "+6h": {
-        "r2": 0.679,
-        "rmse": 41.1,
-        "mae": 26.2,
-        "avg_uncertainty": 14.9,
+        "r2": 0.683,
+        "rmse": 40.9,
+        "mae": 26.0,
+        "avg_uncertainty": 15.2,
         "n_test": 269993
       },
       "+12h": {
-        "r2": 0.628,
-        "rmse": 44.3,
-        "mae": 28.9,
-        "avg_uncertainty": 15.8,
+        "r2": 0.63,
+        "rmse": 44.2,
+        "mae": 28.8,
+        "avg_uncertainty": 16.1,
         "n_test": 250933
       },
       "+24h": {
-        "r2": 0.586,
-        "rmse": 46.8,
-        "mae": 30.8,
-        "avg_uncertainty": 21.1,
+        "r2": 0.594,
+        "rmse": 46.3,
+        "mae": 30.4,
+        "avg_uncertainty": 18.7,
         "n_test": 222541
       }
     },
@@ -257,6 +316,569 @@
     "target_mode": "delta",
     "method": "Random Forest residual-delta with strict time-aligned lags (t..t-24h) across 51 stations"
   },
-  "shap_method": "TreeSHAP",
-  "validation_method": "Chronological (2023-2025 -> 2026 (unseen full year)) + 10-Station LOSO across 51 stations"
+  "shap_method": "TreeSHAP (mean |SHAP|)",
+  "station_catalog": [
+    {
+      "site_key": "site_5024",
+      "id": "alipur",
+      "name": "Alipur",
+      "lat": 28.8157,
+      "lon": 77.1525,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32598,
+      "mean_pm25": 97.2
+    },
+    {
+      "site_key": "site_301",
+      "id": "anand_vihar",
+      "name": "Anand Vihar",
+      "lat": 28.6508,
+      "lon": 77.3152,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 30986,
+      "mean_pm25": 122.8
+    },
+    {
+      "site_key": "site_1420",
+      "id": "ashok_vihar",
+      "name": "Ashok Vihar",
+      "lat": 28.6957,
+      "lon": 77.1813,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32729,
+      "mean_pm25": 100.9
+    },
+    {
+      "site_key": "site_108",
+      "id": "aya_nagar",
+      "name": "Aya Nagar",
+      "lat": 28.4829,
+      "lon": 77.1267,
+      "agency": "IITM",
+      "files": 4,
+      "n_hours": 31723,
+      "mean_pm25": 80.3
+    },
+    {
+      "site_key": "site_100409",
+      "id": "badarpur",
+      "name": "Badarpur",
+      "lat": 28.5015,
+      "lon": 77.3023,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1348,
+      "mean_pm25": 96.0
+    },
+    {
+      "site_key": "site_1560",
+      "id": "bawana",
+      "name": "Bawana",
+      "lat": 28.7758,
+      "lon": 77.0463,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32963,
+      "mean_pm25": 117.8
+    },
+    {
+      "site_key": "site_100408",
+      "id": "burari",
+      "name": "Burari",
+      "lat": 28.7536,
+      "lon": 77.2016,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1374,
+      "mean_pm25": 107.8
+    },
+    {
+      "site_key": "site_104",
+      "id": "burari_crossing",
+      "name": "Burari Crossing",
+      "lat": 28.7256,
+      "lon": 77.2034,
+      "agency": "IITM",
+      "files": 4,
+      "n_hours": 32266,
+      "mean_pm25": 97.6
+    },
+    {
+      "site_key": "site_100410",
+      "id": "chhawla",
+      "name": "Chhawla",
+      "lat": 28.5624,
+      "lon": 76.9994,
+      "agency": "DPCC",
+      "files": 2,
+      "n_hours": 6177,
+      "mean_pm25": 39.3
+    },
+    {
+      "site_key": "site_6079",
+      "id": "commonwealth_sports_complex",
+      "name": "Commonwealth Complex",
+      "lat": 28.613,
+      "lon": 77.2797,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1267,
+      "mean_pm25": 105.7
+    },
+    {
+      "site_key": "site_118",
+      "id": "dtu",
+      "name": "DTU",
+      "lat": 28.7497,
+      "lon": 77.1163,
+      "agency": "CPCB",
+      "files": 4,
+      "n_hours": 32143,
+      "mean_pm25": 77.9
+    },
+    {
+      "site_key": "site_6078",
+      "id": "cantonment_area",
+      "name": "Delhi Cantonment",
+      "lat": 28.5961,
+      "lon": 77.1319,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 5984,
+      "mean_pm25": 28.4
+    },
+    {
+      "site_key": "site_1421",
+      "id": "dr_karni_singh_shooting_range",
+      "name": "Dr. Karni Singh Range",
+      "lat": 28.4997,
+      "lon": 77.2671,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33117,
+      "mean_pm25": 93.2
+    },
+    {
+      "site_key": "site_1422",
+      "id": "dwarka_sec8",
+      "name": "Dwarka Sec 8",
+      "lat": 28.5769,
+      "lon": 77.0759,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33539,
+      "mean_pm25": 101.2
+    },
+    {
+      "site_key": "site_100418",
+      "id": "ghoga",
+      "name": "Ghoga",
+      "lat": 28.8428,
+      "lon": 77.0558,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1211,
+      "mean_pm25": 96.6
+    },
+    {
+      "site_key": "site_100413",
+      "id": "ghummanhera",
+      "name": "Ghummanhera",
+      "lat": 28.5508,
+      "lon": 76.8907,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1294,
+      "mean_pm25": 97.3
+    },
+    {
+      "site_key": "site_6080",
+      "id": "ignou_maidan_garhi",
+      "name": "IGNOU Maidan Garhi",
+      "lat": 28.4976,
+      "lon": 77.2022,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 6183,
+      "mean_pm25": 46.2
+    },
+    {
+      "site_key": "site_114",
+      "id": "ihbas_dilshad_garden",
+      "name": "IHBAS Dilshad Garden",
+      "lat": 28.6812,
+      "lon": 77.3025,
+      "agency": "CPCB",
+      "files": 4,
+      "n_hours": 32110,
+      "mean_pm25": 77.2
+    },
+    {
+      "site_key": "site_117",
+      "id": "ito",
+      "name": "ITO",
+      "lat": 28.6286,
+      "lon": 77.241,
+      "agency": "CPCB",
+      "files": 4,
+      "n_hours": 32175,
+      "mean_pm25": 98.9
+    },
+    {
+      "site_key": "site_1424",
+      "id": "jln_stadium",
+      "name": "JLN Stadium",
+      "lat": 28.5828,
+      "lon": 77.2344,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32719,
+      "mean_pm25": 85.7
+    },
+    {
+      "site_key": "site_6076",
+      "id": "jnu",
+      "name": "JNU",
+      "lat": 28.5402,
+      "lon": 77.1662,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 6358,
+      "mean_pm25": 64.9
+    },
+    {
+      "site_key": "site_1423",
+      "id": "jahangirpuri",
+      "name": "Jahangirpuri",
+      "lat": 28.733,
+      "lon": 77.172,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32458,
+      "mean_pm25": 123.2
+    },
+    {
+      "site_key": "site_100412",
+      "id": "jharoda_kalan",
+      "name": "Jharoda Kalan",
+      "lat": 28.6476,
+      "lon": 76.9475,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1227,
+      "mean_pm25": 85.7
+    },
+    {
+      "site_key": "site_100415",
+      "id": "karala",
+      "name": "Karala",
+      "lat": 28.7383,
+      "lon": 77.0324,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1283,
+      "mean_pm25": 99.7
+    },
+    {
+      "site_key": "site_100407",
+      "id": "maidan_garhi",
+      "name": "Maidan Garhi",
+      "lat": 28.4944,
+      "lon": 77.1934,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1304,
+      "mean_pm25": 92.3
+    },
+    {
+      "site_key": "site_1425",
+      "id": "major_dhyan_chand_stadium",
+      "name": "Major Dhyan Chand Stadium",
+      "lat": 28.6125,
+      "lon": 77.2374,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32560,
+      "mean_pm25": 92.1
+    },
+    {
+      "site_key": "site_122",
+      "id": "mandir_marg",
+      "name": "Mandir Marg",
+      "lat": 28.6341,
+      "lon": 77.2005,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 30439,
+      "mean_pm25": 91.2
+    },
+    {
+      "site_key": "site_1561",
+      "id": "mundka",
+      "name": "Mundka",
+      "lat": 28.6824,
+      "lon": 77.0305,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33049,
+      "mean_pm25": 114.7
+    },
+    {
+      "site_key": "site_100423",
+      "id": "nih_narela",
+      "name": "NIH Narela",
+      "lat": 28.8527,
+      "lon": 77.0928,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1277,
+      "mean_pm25": 140.6
+    },
+    {
+      "site_key": "site_115",
+      "id": "nsit_dwarka",
+      "name": "NSIT Dwarka",
+      "lat": 28.6091,
+      "lon": 77.0325,
+      "agency": "CPCB",
+      "files": 4,
+      "n_hours": 31995,
+      "mean_pm25": 90.3
+    },
+    {
+      "site_key": "site_6077",
+      "id": "nsut_jaffarpur",
+      "name": "NSUT Jaffarpur",
+      "lat": 28.5876,
+      "lon": 76.9128,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 6407,
+      "mean_pm25": 74.7
+    },
+    {
+      "site_key": "site_1427",
+      "id": "najafgarh",
+      "name": "Najafgarh",
+      "lat": 28.5727,
+      "lon": 76.9334,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 31997,
+      "mean_pm25": 80.3
+    },
+    {
+      "site_key": "site_100422",
+      "id": "nangloi",
+      "name": "Nangloi",
+      "lat": 28.6819,
+      "lon": 77.0677,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1265,
+      "mean_pm25": 113.8
+    },
+    {
+      "site_key": "site_1426",
+      "id": "narela",
+      "name": "Narela",
+      "lat": 28.8206,
+      "lon": 77.1011,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33671,
+      "mean_pm25": 103.7
+    },
+    {
+      "site_key": "site_1429",
+      "id": "nehru_nagar",
+      "name": "Nehru Nagar",
+      "lat": 28.5668,
+      "lon": 77.2514,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32933,
+      "mean_pm25": 110.9
+    },
+    {
+      "site_key": "site_1428",
+      "id": "okhla_phase2",
+      "name": "Okhla Phase 2",
+      "lat": 28.5313,
+      "lon": 77.2707,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33307,
+      "mean_pm25": 94.9
+    },
+    {
+      "site_key": "site_1431",
+      "id": "patparganj",
+      "name": "Patparganj",
+      "lat": 28.6202,
+      "lon": 77.2877,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32947,
+      "mean_pm25": 100.4
+    },
+    {
+      "site_key": "site_125",
+      "id": "punjabi_bagh",
+      "name": "Punjabi Bagh",
+      "lat": 28.6683,
+      "lon": 77.1167,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32512,
+      "mean_pm25": 112.2
+    },
+    {
+      "site_key": "site_1563",
+      "id": "pusa",
+      "name": "Pusa",
+      "lat": 28.637,
+      "lon": 77.1722,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33024,
+      "mean_pm25": 89.3
+    },
+    {
+      "site_key": "site_124",
+      "id": "r_k_puram",
+      "name": "R K Puram",
+      "lat": 28.5648,
+      "lon": 77.1744,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32618,
+      "mean_pm25": 110.2
+    },
+    {
+      "site_key": "site_1430",
+      "id": "rohini",
+      "name": "Rohini",
+      "lat": 28.7327,
+      "lon": 77.1188,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33503,
+      "mean_pm25": 112.1
+    },
+    {
+      "site_key": "site_113",
+      "id": "shadipur",
+      "name": "Shadipur",
+      "lat": 28.6515,
+      "lon": 77.1581,
+      "agency": "CPCB",
+      "files": 4,
+      "n_hours": 32368,
+      "mean_pm25": 103.6
+    },
+    {
+      "site_key": "site_119",
+      "id": "sirifort",
+      "name": "Siri Fort",
+      "lat": 28.5504,
+      "lon": 77.2159,
+      "agency": "CPCB",
+      "files": 5,
+      "n_hours": 30468,
+      "mean_pm25": 100.0
+    },
+    {
+      "site_key": "site_1432",
+      "id": "sonia_vihar",
+      "name": "Sonia Vihar",
+      "lat": 28.7101,
+      "lon": 77.2462,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32811,
+      "mean_pm25": 102.1
+    },
+    {
+      "site_key": "site_1562",
+      "id": "sri_aurobindo_marg",
+      "name": "Sri Aurobindo Marg",
+      "lat": 28.5283,
+      "lon": 77.1893,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33275,
+      "mean_pm25": 78.2
+    },
+    {
+      "site_key": "site_6081",
+      "id": "talkatora_garden",
+      "name": "Talkatora Garden",
+      "lat": 28.6226,
+      "lon": 77.1939,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 6170,
+      "mean_pm25": 67.1
+    },
+    {
+      "site_key": "site_100417",
+      "id": "tikri_kalan",
+      "name": "Tikri Kalan",
+      "lat": 28.6836,
+      "lon": 76.9682,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1194,
+      "mean_pm25": 100.4
+    },
+    {
+      "site_key": "site_100416",
+      "id": "uttam_nagar",
+      "name": "Uttam Nagar",
+      "lat": 28.6219,
+      "lon": 77.058,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1102,
+      "mean_pm25": 118.1
+    },
+    {
+      "site_key": "site_100411",
+      "id": "vasundhara_enclave",
+      "name": "Vasundhara Enclave",
+      "lat": 28.6004,
+      "lon": 77.3193,
+      "agency": "DPCC",
+      "files": 1,
+      "n_hours": 1314,
+      "mean_pm25": 85.8
+    },
+    {
+      "site_key": "site_1435",
+      "id": "vivek_vihar",
+      "name": "Vivek Vihar",
+      "lat": 28.6721,
+      "lon": 77.3138,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 32916,
+      "mean_pm25": 107.7
+    },
+    {
+      "site_key": "site_1434",
+      "id": "wazirpur",
+      "name": "Wazirpur",
+      "lat": 28.7005,
+      "lon": 77.1656,
+      "agency": "DPCC",
+      "files": 4,
+      "n_hours": 33272,
+      "mean_pm25": 118.1
+    }
+  ],
+  "validation_method": "Temporal Holdout (2023-2025 -> Jan 01, 2026 \u2013 Dec 03, 2026 (chronological holdout)) + Separate 10-Station Spatial LOSO across 51 stations"
 }

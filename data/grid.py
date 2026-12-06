@@ -1,9 +1,11 @@
 """
-1 km Gridded PM2.5 surface generator for Delhi-NCR.
-Executes direct batch inference through the trained Random Forest fusion model (`models/rf_pm25_fusion.joblib`)
-and AOD-free model (`models/rf_pm25_gapfill.joblib`) on 1 km geospatial coordinates across Delhi-NCR.
+Geospatial PM2.5 prediction grid generator for urban Delhi (32x32 = 1,024 cells).
+Executes direct batch inference through the trained Random Forest / XGBoost fusion models
+and AOD-free model (`models/rf_pm25_gapfill.joblib`) over the ~1,965 km² Delhi core bounds
+(28.42°N–28.84°N, 76.95°E–77.38°E; ~1.46 km × 1.32 km cell spacing).
 """
 import os
+import json
 import joblib
 import numpy as np
 import streamlit as st
@@ -14,12 +16,22 @@ from data.stations import STATIONS
 XGB_FUSION_MODEL_PATH = os.path.join("models", "xgb_pm25_fusion.joblib")
 RF_FUSION_MODEL_PATH = os.path.join("models", "rf_pm25_fusion.joblib")
 GAPFILL_MODEL_PATH = os.path.join("models", "rf_pm25_gapfill.joblib")
+METRICS_SUMMARY_PATH = os.path.join("models", "metrics_summary.json")
 
 @st.cache_resource(show_spinner=False)
 def _get_models():
-    """Loads & caches primary XGBoost fusion model (1.38 MB, R²=0.973) with RF fallback + Gap-fill model."""
+    """Loads & caches primary spatial fusion model (matching best_model in metrics_summary.json) + Gap-fill model."""
+    prefer_rf = False
+    if os.path.exists(METRICS_SUMMARY_PATH):
+        try:
+            with open(METRICS_SUMMARY_PATH, "r", encoding="utf-8") as f:
+                prefer_rf = (json.load(f).get("best_model") == "Random Forest")
+        except Exception:
+            prefer_rf = False
+
+    order = (RF_FUSION_MODEL_PATH, XGB_FUSION_MODEL_PATH) if prefer_rf else (XGB_FUSION_MODEL_PATH, RF_FUSION_MODEL_PATH)
     fusion_model = None
-    for path in (XGB_FUSION_MODEL_PATH, RF_FUSION_MODEL_PATH):
+    for path in order:
         if os.path.exists(path):
             try:
                 fusion_model = joblib.load(path)
@@ -38,10 +50,8 @@ def _get_models():
 
 def generate_ncr_grid(rows: int = 32, cols: int = 32, seed: int = 42) -> List[Dict[str, Any]]:
     """
-    Generates a true 1 km resolution geospatial grid (32x32 = 1,024 cells) across Delhi-NCR.
-    Fuses MODIS MAIAC satellite AOD with real trained Random Forest regression models:
-    - Primary model: Random Forest AOD + Weather Fusion (R² = 0.98)
-    - Gap-filling model: Random Forest AOD-free for cloudy pixels
+    Generates a 32x32 (1,024-cell) prediction grid (~1.46 km x 1.32 km cell spacing)
+    covering the ~1,965 km² urban Delhi study domain using trained fusion & gap-fill models.
     """
     np.random.seed(seed)
     
@@ -98,8 +108,8 @@ def generate_ncr_grid(rows: int = 32, cols: int = 32, seed: int = 42) -> List[Di
             temp = round(float(22.0 + np.random.normal(0, 1.5)), 1)
             rh = round(float(62.0 + np.random.normal(0, 4.0)), 1)
             blh = round(float(180.0 + temp * 12.0 + wind_speed * 20.0), 1)
-            pressure = 992.0
-            solar_rad = 5.0
+            pressure = 984.0
+            solar_rad = 320.0
             rad_wd = np.radians(290)
             wind_u = -wind_speed * np.sin(rad_wd)
             wind_v = -wind_speed * np.cos(rad_wd)

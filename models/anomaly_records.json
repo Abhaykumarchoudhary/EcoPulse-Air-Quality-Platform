@@ -1,122 +1,122 @@
 [
   {
-    "date_str": "09 Nov",
-    "full_date": "2026-11-09",
-    "observed": 884,
-    "expected": 327,
-    "sigma": 47.2,
-    "is_severe": true,
-    "flagged_stations": [
-      "Shadipur"
-    ],
-    "reason": "Very low wind speed (0.1 m/s) limiting horizontal dispersion; October-November: post-harvest stubble burning season; Extreme deviation suggests unmodeled point-source emission event"
-  },
-  {
-    "date_str": "19 Jan",
-    "full_date": "2026-01-19",
-    "observed": 742,
-    "expected": 314,
-    "sigma": 36.3,
-    "is_severe": true,
-    "flagged_stations": [
-      "Rohini"
-    ],
-    "reason": "Weak wind (1.0 m/s) reducing pollutant dispersion; Low temperature (9.0\u00b0C) indicating potential nocturnal inversion; Winter season: frequent temperature inversions and fog"
-  },
-  {
-    "date_str": "18 Jan",
-    "full_date": "2026-01-18",
-    "observed": 729,
-    "expected": 315,
-    "sigma": 35.1,
-    "is_severe": true,
-    "flagged_stations": [
-      "Rohini"
-    ],
-    "reason": "Weak wind (1.0 m/s) reducing pollutant dispersion; Low temperature (9.0\u00b0C) indicating potential nocturnal inversion; High humidity (94%) promoting hygroscopic aerosol growth"
-  },
-  {
     "date_str": "26 Mar",
     "full_date": "2026-03-26",
     "observed": 897,
-    "expected": 518,
-    "sigma": 32.2,
+    "expected": 114,
+    "sigma": 13.3,
     "is_severe": true,
     "flagged_stations": [
       "ITO"
     ],
-    "reason": "Very low wind speed (0.7 m/s) limiting horizontal dispersion; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Very low wind speed (2.5 km/h) limiting horizontal dispersion; Shallow boundary layer (28 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
   },
   {
     "date_str": "17 Nov",
     "full_date": "2026-11-17",
     "observed": 866,
-    "expected": 491,
-    "sigma": 31.8,
+    "expected": 88,
+    "sigma": 13.2,
     "is_severe": true,
     "flagged_stations": [
       "Uttam Nagar"
     ],
-    "reason": "Very low wind speed (0.7 m/s) limiting horizontal dispersion; October-November: post-harvest stubble burning season; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Weak wind (4.9 km/h) reducing pollutant dispersion; Shallow boundary layer (59 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
   },
   {
-    "date_str": "17 Jan",
-    "full_date": "2026-01-17",
-    "observed": 675,
-    "expected": 308,
-    "sigma": 31.1,
+    "date_str": "25 Mar",
+    "full_date": "2026-03-25",
+    "observed": 796,
+    "expected": 101,
+    "sigma": 11.8,
     "is_severe": true,
     "flagged_stations": [
-      "Rohini"
+      "ITO"
     ],
-    "reason": "Weak wind (1.0 m/s) reducing pollutant dispersion; Low temperature (9.0\u00b0C) indicating potential nocturnal inversion; High humidity (93%) promoting hygroscopic aerosol growth"
+    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (25 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
   },
   {
-    "date_str": "17 Oct",
-    "full_date": "2026-10-17",
-    "observed": 646,
-    "expected": 292,
-    "sigma": 30.0,
+    "date_str": "19 Jan",
+    "full_date": "2026-01-19",
+    "observed": 789,
+    "expected": 130,
+    "sigma": 11.2,
     "is_severe": true,
     "flagged_stations": [
-      "Siri Fort"
+      "DTU"
     ],
-    "reason": "Very low wind speed (0.1 m/s) limiting horizontal dispersion; October-November: post-harvest stubble burning season; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Weak wind (7.0 km/h) reducing pollutant dispersion; Shallow boundary layer (86 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth"
   },
   {
-    "date_str": "08 Nov",
-    "full_date": "2026-11-08",
-    "observed": 819,
-    "expected": 469,
-    "sigma": 29.6,
-    "is_severe": true,
-    "flagged_stations": [
-      "Mandir Marg"
-    ],
-    "reason": "Very low wind speed (0.3 m/s) limiting horizontal dispersion; High humidity (94%) promoting hygroscopic aerosol growth; October-November: post-harvest stubble burning season"
-  },
-  {
-    "date_str": "16 Jan",
-    "full_date": "2026-01-16",
-    "observed": 646,
-    "expected": 317,
-    "sigma": 27.8,
-    "is_severe": true,
-    "flagged_stations": [
-      "Rohini"
-    ],
-    "reason": "Very low wind speed (0.7 m/s) limiting horizontal dispersion; Low temperature (5.0\u00b0C) indicating potential nocturnal inversion; Winter season: frequent temperature inversions and fog"
-  },
-  {
-    "date_str": "13 Jan",
-    "full_date": "2026-01-13",
-    "observed": 703,
-    "expected": 379,
-    "sigma": 27.4,
+    "date_str": "15 May",
+    "full_date": "2026-05-15",
+    "observed": 766,
+    "expected": 116,
+    "sigma": 11.0,
     "is_severe": true,
     "flagged_stations": [
       "NSIT Dwarka"
     ],
-    "reason": "Very low wind speed (0.0 m/s) limiting horizontal dispersion; Winter season: frequent temperature inversions and fog; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (178 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
+  },
+  {
+    "date_str": "09 Nov",
+    "full_date": "2026-11-09",
+    "observed": 884,
+    "expected": 236,
+    "sigma": 11.0,
+    "is_severe": true,
+    "flagged_stations": [
+      "Shadipur"
+    ],
+    "reason": "Very low wind speed (0.3 km/h) limiting horizontal dispersion; Shallow boundary layer (65 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
+  },
+  {
+    "date_str": "18 Jan",
+    "full_date": "2026-01-18",
+    "observed": 781,
+    "expected": 137,
+    "sigma": 10.9,
+    "is_severe": true,
+    "flagged_stations": [
+      "DTU"
+    ],
+    "reason": "Weak wind (6.4 km/h) reducing pollutant dispersion; Shallow boundary layer (74 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth"
+  },
+  {
+    "date_str": "14 Oct",
+    "full_date": "2026-10-14",
+    "observed": 747,
+    "expected": 106,
+    "sigma": 10.9,
+    "is_severe": true,
+    "flagged_stations": [
+      "NSIT Dwarka"
+    ],
+    "reason": "Very low wind speed (0.4 km/h) limiting horizontal dispersion; Shallow boundary layer (211 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
+  },
+  {
+    "date_str": "17 Jan",
+    "full_date": "2026-01-17",
+    "observed": 878,
+    "expected": 245,
+    "sigma": 10.7,
+    "is_severe": true,
+    "flagged_stations": [
+      "Mundka"
+    ],
+    "reason": "Very low wind speed (0.0 km/h) limiting horizontal dispersion; Shallow boundary layer (77 m) trapping pollutants near surface; Winter season: frequent temperature inversions and fog"
+  },
+  {
+    "date_str": "30 May",
+    "full_date": "2026-05-30",
+    "observed": 705,
+    "expected": 74,
+    "sigma": 10.7,
+    "is_severe": true,
+    "flagged_stations": [
+      "NSIT Dwarka"
+    ],
+    "reason": "Weak wind (4.7 km/h) reducing pollutant dispersion; Shallow boundary layer (292 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
   }
 ]
