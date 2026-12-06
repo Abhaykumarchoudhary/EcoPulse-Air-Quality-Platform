@@ -4,7 +4,7 @@
 **Document Reference:** ECOPULSE-TECH-2026-V3.0  
 **Project:** Final Year Project (FYP) / Capstone Engineering  
 **Lead Author & Engineer:** Abhay Kumar Choudhary & Research Team  
-**Study Domain (Spatial Grid):** Urban Delhi Core (28.4270°N – 28.8330°N, 76.9350°E – 77.3956°E; 45 km × 45 km = 2,025 km², discretized into 45 × 45 = 2,025 prediction cells at 1.0 km × 1.0 km spacing)  
+**Study Domain (Spatial Grid):** Urban Delhi Core (28.4270°N – 28.8330°N, 76.9350°E – 77.3956°E; 45 km × 45 km = 2,025 km², discretized into 45 × 45 = 2,025 prediction cells at 1.0 km × 1.0 km spacing; 1,404 cells intersecting NCT Delhi boundary: 1,234 interior + 170 boundary)  
 **Carbon Inventory Scope:** NCT of Delhi (GADM `IND.25_1`), Jan 2021 – Jul 2026  
 **System Repository:** https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform
 
@@ -21,14 +21,14 @@ Urban air quality monitoring in Delhi faces four core engineering challenges:
 ### Key Scope & Methodological Clarifications (V3.0 Leakage-Free Standard)
 - **Multi-Year Monitoring Archive:** **`1,094,930` deduplicated station-hour observations across `51` Delhi monitoring stations** (`2023-2025` train: `797,975` obs; Chronological Holdout Test: **`Jan 01, 2026 – Dec 03, 2026 (chronological holdout)`**, `296,955` obs—up to the latest available 2026 record rather than an incomplete full year).
 - **Zero Target Leakage:** Historical AOD and BLH are fused exclusively from independent **Open-Meteo CAMS Reanalysis AOD** (`~40 km` regional resolution, IDW-interpolated across 5 Delhi anchors) and **ERA5 Planetary Boundary Layer Height** (with meteorology-only gap-fill for the Jan–Jul 2024 ERA5 BLH gap), plus unit-harmonized station meteorology (`WS m/s -> km/h`, `BP mmHg -> hPa`). No `PM2.5` values are ever used to construct spatial fusion inputs.
-- **Prediction Grid Definition:** The interactive map renders a **45 × 45 (`2,025`-cell) prediction grid at exact `1.0 km × 1.0 km` resolution** covering the **2,025 km² urban Delhi study core**, rather than the full ~55,000 km² administrative NCR.
-- **Forecasting Scope:** Trained Random Forest residual-delta models (`forecast_{1,3,6,12,24}h.joblib`) cover **`+1h` to `+24h`**. Longer cursor horizons (`+36h` to `+72h`) anchor at the `+24h` RF prediction (20% weight) and blend **80% Open-Meteo CAMS + ERA5 NWP forecasts** with downwind plume advection.
+- **Prediction Grid & NCT Delhi Boundary-Cell Treatment:** The interactive map renders a **45 × 45 (`2,025`-cell) prediction grid at `1.0 km × 1.0 km` resolution** (`45 km × 45 km = 2,025 km²`). Because NCT Delhi's administrative area is irregular (`~1,483 km²`), enabling **Mask with Delhi Boundary** classifies cells against `data/delhi_boundary.geojson` (center + 4 corners): **`1,234` interior cells** (`w = 1.0`), **`170` partially intersecting boundary cells** (`w = hits/5 ∈ [0.2, 0.8]`, outlined in dashed teal), and **`621` outside-Delhi cells** (`w = 0.0`, hidden). All **`1,404` Delhi-intersecting cells** are retained consistently across map rendering, CSV exports (`delhi_mask_status`, `delhi_overlap_weight`), and area-weighted spatial means (`Σ PM₂.₅·w / Σ w`).
+- **Forecasting Scope:** Trained ML residual-delta models (`forecast_{1,3,6,12,24}h.joblib`) cover **`+1h` to `+24h`**. Longer cursor steps (**`+36h` to `+72h`**) are **Experimental Extended NWP** outputs (not evaluated against held-out observations) blending `80%` Open-Meteo CAMS + ERA5 NWP with `20%` `+24h` RF anchor.
 
 ---
 
-## 2. Historical vs. Live Aerosol & Meteorological Architecture
+## 2. Historical Feature Availability vs. Live Architecture & Wind Layer
 
-| Data Stream | Historical Training (`2023–2026`) | Live Dashboard Inference | Physical Role |
+| Data Stream | Historical Feature Availability (`2023–2026`) | Live Dashboard Inference | Physical Role |
 | :--- | :--- | :--- | :--- |
 | **Aerosol Optical Depth (`aod`)** | Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors) | Live Open-Meteo CAMS hourly `aerosol_optical_depth` | Column aerosol loading proxy (MODIS `MCD19A2` 1 km target schema) |
 | **Boundary-Layer Height (`blh`)** | Open-Meteo ERA5 BLH (met-only RF fill for Jan–Jul 2024) | Live Open-Meteo ERA5 `boundary_layer_height` | Vertical mixing volume; low winter BLH traps emissions near surface |
@@ -53,20 +53,20 @@ We keep **temporal generalization** (predicting an unseen future year at known s
 *Why temporal $R^2 = 0.26$ without ground lags:* Coarse `~40 km` CAMS reanalysis AOD alone linear-correlates poorly (`R² = 0.00`) with hyper-local street/industrial spikes, and `2026` experienced an inter-annual shift (`residual mean = -21.88 µg/m³`, higher `mean BLH = 592.8 m`, and cleaner mean PM₂.₅ at core stations such as ITO `102.8 -> 83.4 µg/m³`). Adding non-linear tree interactions across BLH, meteorology, and location doubles explanatory skill (`0.14 -> 0.26`).
 
 ### 3.2 Spatial Generalization: 10-Station Leave-One-Station-Out (`LOSO` GroupKFold CV)
-Each model is trained on the remaining `50` stations (`2023–2026`) and evaluated exclusively on the held-out station (mean LOSO **$R^2 = 0.637$**, mean **MAE = `36.7 µg/m³`**). *Note: evaluates generalization to these 10 Delhi benchmark locations, not automatically all unmonitored peri-urban NCR.*
+Each model is trained on the remaining `50` stations (`2023–2026`) and evaluated exclusively on all historical hours of the held-out station across **`10` Delhi benchmark stations** (mean LOSO **$R^2 = 0.637$**, mean **MAE = `36.7 µg/m³`**). *Note: evaluates spatial transfer to these 10 Delhi stations, kept strictly separate from the temporal holdout.*
 
-| Held-out Benchmark Station | Spatial LOSO MAE ($\mu\text{g/m}^3$) | Spatial LOSO $R^2$ | Profile |
-| :--- | :---: | :---: | :--- |
-| **Anand Vihar** | 44.9 | 0.551 | Worst hotspot (heavy freight/ISBT local spikes) |
-| **Jahangirpuri** | 39.9 | 0.648 | Delhi benchmark station |
-| **ITO** | 31.1 | 0.642 | Delhi benchmark station |
-| **Wazirpur** | 36.6 | 0.684 | Delhi benchmark station |
-| **Rohini** | 36.6 | 0.666 | Delhi benchmark station |
-| **Dwarka Sec 8** | 33.5 | 0.630 | Delhi benchmark station |
-| **Punjabi Bagh** | 36.8 | 0.654 | Delhi benchmark station |
-| **R K Puram** | 37.3 | 0.597 | Delhi benchmark station |
-| **Okhla Phase 2** | 29.2 | 0.735 | Delhi benchmark station |
-| **Bawana** | 40.9 | 0.564 | Delhi benchmark station |
+| # | Held-out Benchmark Station | Observations ($n$) | Spatial LOSO MAE ($\mu\text{g/m}^3$) | Spatial LOSO $R^2$ | Profile |
+| :---: | :--- | :---: | :---: | :---: | :--- |
+| 1 | **Anand Vihar** | 30,986 | 44.9 | 0.551 | Worst hotspot (heavy freight/ISBT local spikes) |
+| 2 | **Jahangirpuri** | 32,458 | 39.9 | 0.648 | Delhi benchmark station |
+| 3 | **ITO** | 32,175 | 31.1 | 0.642 | Delhi benchmark station |
+| 4 | **Wazirpur** | 33,272 | 36.6 | 0.684 | Delhi benchmark station |
+| 5 | **Rohini** | 33,503 | 36.6 | 0.666 | Delhi benchmark station |
+| 6 | **Dwarka Sec 8** | 33,539 | 33.5 | 0.630 | Delhi benchmark station |
+| 7 | **Punjabi Bagh** | 32,512 | 36.8 | 0.654 | Delhi benchmark station |
+| 8 | **R K Puram** | 32,618 | 37.3 | 0.597 | Delhi benchmark station |
+| 9 | **Okhla Phase 2** | 33,307 | 29.2 | 0.735 | Delhi benchmark station |
+| 10 | **Bawana** | 32,963 | 40.9 | 0.564 | Delhi benchmark station |
 
 ### 3.3 Explainability (`mean |SHAP|` via `TreeSHAP`)
 Top global attributions computed over `400` held-out test observations (`XGBoost` best spatial model):
@@ -80,10 +80,9 @@ Top global attributions computed over `400` held-out test observations (`XGBoost
 | **AOD** (`aod`) | 7.495 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
 | **Latitude** (`latitude`) | 6.189 | Driver of seasonal/diurnal boundary-layer & aerosol variance |
 
-### 3.4 Conformalized Quantile Forest (`CQR`) Uncertainty — Overall & Stratified
-- **Nominal Level:** `90%` (`[p5, p95]` RF quantile trees + finite-sample conformal widening on `n_cal = 5,000` disjoint test calibration rows, evaluated on `n_eval = 20,000` independent test rows).
-- **Raw Quantile Forest Coverage:** `55.6%` → **Calibrated CQR Coverage:** **`90.7%`**.
-- **Widening Adjustment (`q_adj`):** `±32.7 µg/m³` (added to quantile bounds — NOT total interval width). **Average Full Interval Width:** **`163.2 µg/m³`** (`±81.6 µg/m³` half-width).
+### 3.4 Conformalized Quantile Forest (`CQR`) Uncertainty — Disjoint 2026 Partitions & Stratified Audit
+- **Disjoint 2026 Partitioning (`296,955` total rows):** `n_cal = 5,000` randomly sampled **non-overlapping calibration rows** fit the conformal widening parameter `q_adj`; **`n_eval = 20,000` strictly disjoint evaluation rows** measure empirical coverage and interval width (no sample appears in both sets); remaining `271,955` rows enter aggregate regression metrics & anomaly screening.
+- **Coverage & Interval Width (`90%` Nominal):** Raw Quantile Forest coverage `55.6%` → **Calibrated CQR Coverage:** **`90.7%`** (`q_adj = ±32.7 µg/m³` widening adjustment; **Average Full Width = `163.2 µg/m³`**, half-width `±81.6 µg/m³`).
 
 #### Stratified Coverage Audit (Reveals Episode Undercoverage Hidden by Aggregate Mean)
 | Stratum | Sample Count ($n$) | Empirical 90% Coverage | Avg Full Width ($\mu\text{g/m}^3$) |
@@ -101,17 +100,22 @@ Top global attributions computed over `400` held-out test observations (`XGBoost
 
 ---
 
-## 4. Short-Term Hourly Forecasting (`+1h` to `+24h`) & `+72h` Blending
-Trained via strict time-aligned residual-delta Random Forests (`y(t+h) - y(t)`) using past `24h` PM₂.₅ lags, rolling statistics (`shifted_1`), meteorology, and spatial coordinates (without AOD, tested on unseen `Jan 01 – Dec 03, 2026`):
+## 4. Short-Term Evaluated ML Forecasts (`+1h` to `+24h`) vs. Experimental Extended NWP (`+36h` to `+72h`)
+### 4.1 Part A — Evaluated Trained ML Models (`+1h` to `+24h`)
+Trained via strict time-aligned residual-delta Random Forests (`y(t+h) - y(t)`) using past `24h` PM₂.₅ lags, rolling statistics (`shifted_1`), meteorology, and coordinates (without AOD, evaluated on unseen `Jan 01 – Dec 03, 2026`):
 
-| Horizon | Test $R^2$ | RMSE ($\mu\text{g/m}^3$) | MAE ($\mu\text{g/m}^3$) | Tree Ensemble $\pm\sigma$ | Test Samples ($n$) | Method |
+| Horizon | Test $R^2$ | RMSE ($\mu\text{g/m}^3$) | MAE ($\mu\text{g/m}^3$) | Tree Ensemble $\pm\sigma$ | Test Samples ($n$) | Validation Status |
 | :--- | :---: | :---: | :---: | :---: | :---: | :--- |
-| **+1h** | 0.911 | 21.7 | 12.3 | ±4.8 | 290,989 | Trained RF Delta Model |
-| **+3h** | 0.779 | 34.0 | 20.8 | ±10.2 | 281,722 | Trained RF Delta Model |
-| **+6h** | 0.683 | 40.9 | 26.0 | ±15.2 | 269,993 | Trained RF Delta Model |
-| **+12h** | 0.630 | 44.2 | 28.8 | ±16.1 | 250,933 | Trained RF Delta Model |
-| **+24h** | 0.594 | 46.3 | 30.4 | ±18.7 | 222,541 | Trained RF Delta Model |
-| **`+36h..+72h`** | — | — | — | NWP spread | Live API | 20% `+24h` RF anchor + 80% Open-Meteo CAMS/ERA5 NWP |
+| **+1h** | 0.911 | 21.7 | 12.3 | ±4.8 | 290,989 | ✅ Evaluated ML Forecast |
+| **+3h** | 0.779 | 34.0 | 20.8 | ±10.2 | 281,722 | ✅ Evaluated ML Forecast |
+| **+6h** | 0.683 | 40.9 | 26.0 | ±15.2 | 269,993 | ✅ Evaluated ML Forecast |
+| **+12h** | 0.630 | 44.2 | 28.8 | ±16.1 | 250,933 | ✅ Evaluated ML Forecast |
+| **+24h** | 0.594 | 46.3 | 30.4 | ±18.7 | 222,541 | ✅ Evaluated ML Forecast |
+
+### 4.2 Part B — Experimental Extended NWP Forecast (`+36h` to `+72h` — Un-Evaluated)
+| Horizons | Status | Formulation |
+| :--- | :--- | :--- |
+| **`+36h, +48h, +60h, +72h`** | ⚠ **Experimental (No holdout metrics)** | `80%` Open-Meteo CAMS + ERA5 NWP forecast blended with `20%` `+24h` RF anchor & downwind plume advection; displayed in UI with `⚠ EXPERIMENTAL NWP` badge. |
 
 ---
 

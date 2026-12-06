@@ -1,6 +1,6 @@
 # EcoPulse: A Satellite-Fused Air Quality and Carbon Intelligence Platform
 
-An end-to-end geospatial ML pipeline that fuses satellite AOD, ground PM₂.₅, meteorology and emissions data into a continuous 1 km daily PM₂.₅ surface for Delhi-NCR, with forecasting, anomaly detection, carbon analytics and an interactive dashboard.
+An end-to-end geospatial ML pipeline that fuses CAMS/satellite AOD, ground PM₂.₅, ERA5 meteorology and emissions data into a `45 × 45` (`2,025`-cell, `1 × 1 km`) urban Delhi PM₂.₅ grid (`1,404` Delhi-intersecting cells when boundary-masked), with forecasting, anomaly detection, carbon analytics and an interactive dashboard.
 
 ---
 
@@ -27,7 +27,7 @@ An end-to-end geospatial ML pipeline that fuses satellite AOD, ground PM₂.₅,
 
 Build an end-to-end geospatial ML pipeline that fuses satellite AOD, ground PM₂.₅, meteorology and emissions data to:
 
-- estimate a continuous **1 km gridded daily PM₂.₅ surface** for Delhi-NCR,
+- estimate a **`45 × 45` (`1 × 1 km`) PM₂.₅ prediction grid** for urban Delhi (`1,234` interior + `170` weighted boundary = `1,404` NCT Delhi cells),
 - **forecast** it,
 - **detect anomalies**, and
 - deliver everything through **one interactive dashboard**.
@@ -147,7 +147,7 @@ Built with **Streamlit + Folium/Plotly**, with three tabs:
 
 ## Expected Outcomes
 
-- A validated 1 km daily PM₂.₅ surface with reported R², RMSE and MAE
+- A validated `45 × 45` (`1 × 1 km`) urban Delhi PM₂.₅ prediction surface with reported temporal R², spatial LOSO R², RMSE and MAE
 - A quantified comparison of what satellite AOD adds beyond weather alone
 - A working forecast and anomaly detection module
 - A unified, interactive decision-support dashboard

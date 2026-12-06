@@ -66,10 +66,11 @@ def _point_in_ring(lon: float, lat: float, ring: List[List[float]]) -> bool:
 
 def _classify_delhi_cell(
     lat_min: float, lat_max: float, lon_min: float, lon_max: float, rings: List[List[List[float]]]
-) -> str:
-    """Classifies a grid cell relative to NCT Delhi polygon: 'interior', 'boundary', or 'outside'."""
+) -> tuple:
+    """Returns (mask_status, overlap_weight) relative to NCT Delhi polygon:
+    'interior' (w=1.0), 'boundary' (w=hits/5.0 in 0.2..0.8), or 'outside' (w=0.0)."""
     if not rings:
-        return "interior"
+        return "interior", 1.0
     c_lat = (lat_min + lat_max) / 2.0
     c_lon = (lon_min + lon_max) / 2.0
     pts = [
@@ -81,10 +82,10 @@ def _classify_delhi_cell(
     ]
     hits = sum(1 for px, py in pts if any(_point_in_ring(px, py, r) for r in rings))
     if hits == 5:
-        return "interior"
+        return "interior", 1.0
     if hits >= 1:
-        return "boundary"
-    return "outside"
+        return "boundary", round(hits / 5.0, 2)
+    return "outside", 0.0
 
 @st.cache_resource(show_spinner=False)
 def _get_models():
@@ -241,7 +242,7 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
         # Use gapfill model if cloudy, else primary fusion model
         pm25 = round(float(preds_gap[i] if m["is_gap_filled"] else preds_fusion[i]), 1)
         cat = get_pm25_category(pm25)
-        mask_status = _classify_delhi_cell(m["lat_min"], m["lat_max"], m["lon_min"], m["lon_max"], rings)
+        mask_status, overlap_w = _classify_delhi_cell(m["lat_min"], m["lat_max"], m["lon_min"], m["lon_max"], rings)
         
         grid.append({
             "cell_id": m["cell_id"],
@@ -259,6 +260,7 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
             "is_gap_filled": m["is_gap_filled"],
             "in_delhi": bool(mask_status != "outside"),
             "delhi_mask_status": mask_status,
+            "delhi_overlap_weight": overlap_w,
             "heat_index": round(24.5 + np.random.uniform(0, 4.0), 1),
             "nearest_station": m["nearest_station"],
             "category": cat["name"],

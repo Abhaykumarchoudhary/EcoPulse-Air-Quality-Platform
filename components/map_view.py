@@ -89,35 +89,6 @@ def render_leaflet_fused_map(
     else:
         layer_mode = "fused"
 
-    legend_inner_html = f"""
-                <div class="legend-title">
-                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
-                </div>
-                <div class="legend-grid-row">
-                    <div class="legend-bar-seg" style="background:#22c55e;" title="0–30 Good"></div>
-                    <div class="legend-bar-seg" style="background:#84cc16;" title="30–60 Satisfactory"></div>
-                    <div class="legend-bar-seg" style="background:#eab308;" title="60–90 Moderate"></div>
-                    <div class="legend-bar-seg" style="background:#f97316;" title="90–120 Poor"></div>
-                    <div class="legend-bar-seg" style="background:#ef4444;" title="120–250 Very Poor"></div>
-                    <div class="legend-bar-seg end-aqi" style="background:#7f1d1d;" title="250+ Severe"></div>
-                    <div></div>
-                    <div class="legend-bar-gap" title="Dashed border = Gap-filled (Cloud/Haze)"></div>
-                </div>
-                <div class="legend-grid-row">
-                    <div class="legend-lbl">0–30</div>
-                    <div class="legend-lbl">30–60</div>
-                    <div class="legend-lbl">60–90</div>
-                    <div class="legend-lbl">90–120</div>
-                    <div class="legend-lbl">120–250</div>
-                    <div class="legend-lbl">250+</div>
-                    <div></div>
-                    <div class="legend-lbl">Gap-fill</div>
-                </div>
-                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Teal dashed = boundary cell" if mask_delhi else "Light dashed outline = Gap-filled (Cloud/Haze) · Hover cell for telemetry"}</div>
-    """
-    legend_on_map_html = "" if is_overview else f'<div class="map-legend-box">{legend_inner_html}</div>'
-    legend_below_map_html = f'<div class="map-legend-below">{legend_inner_html}</div>' if is_overview else ""
-
     html_code = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -260,7 +231,7 @@ def render_leaflet_fused_map(
                 color: #ffffff;
             }}
 
-            /* Map Legend (Floating bottom-left on full map, below-map card on Overview) */
+            /* Map Legend Bottom Left */
             .map-legend-box {{
                 position: absolute;
                 bottom: 18px;
@@ -275,17 +246,6 @@ def render_leaflet_fused_map(
                 font-size: 11px;
                 color: #1e293b;
             }}
-            .map-legend-below {{
-                margin-top: 10px;
-                width: 100%;
-                background: #ffffff;
-                border: 1px solid #cbd5e1;
-                border-radius: 10px;
-                padding: 10px 16px;
-                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
-                font-size: 11px;
-                color: #1e293b;
-            }}
             .legend-title {{
                 font-weight: 700;
                 font-size: 11.5px;
@@ -295,47 +255,36 @@ def render_leaflet_fused_map(
                 align-items: center;
                 gap: 6px;
             }}
-            .legend-grid-row {{
-                display: grid;
-                grid-template-columns: repeat(6, minmax(28px, 1fr)) 10px minmax(42px, 1fr);
-                align-items: center;
-                gap: 0;
-            }}
-            .legend-bar-seg {{
+            .legend-swatches {{
+                display: flex;
                 height: 12px;
-                border-top: 1px solid #cbd5e1;
-                border-bottom: 1px solid #cbd5e1;
-            }}
-            .legend-bar-seg:first-child {{
-                border-left: 1px solid #cbd5e1;
-                border-top-left-radius: 3px;
-                border-bottom-left-radius: 3px;
-            }}
-            .legend-bar-seg.end-aqi {{
-                border-right: 1px solid #cbd5e1;
-                border-top-right-radius: 3px;
-                border-bottom-right-radius: 3px;
-            }}
-            .legend-bar-gap {{
-                height: 12px;
-                border: 1.5px dashed #1e293b;
                 border-radius: 3px;
+                overflow: hidden;
+                margin-bottom: 4px;
+                border: 1px solid #cbd5e1;
+            }}
+            .legend-swatch {{
+                width: 28px;
+                height: 100%;
+            }}
+            .legend-swatch-hatch {{
+                width: 30px;
+                height: 100%;
                 background: repeating-linear-gradient(
                     45deg,
-                    #cbd5e1,
-                    #cbd5e1 2px,
-                    #f8fafc 2px,
-                    #f8fafc 6px
+                    #94a3b8,
+                    #94a3b8 2px,
+                    #e2e8f0 2px,
+                    #e2e8f0 6px
                 );
             }}
-            .legend-lbl {{
+            .legend-scale-labels {{
+                display: flex;
+                justify-content: space-between;
                 font-size: 9.5px;
-                color: #475569;
+                color: #64748b;
                 font-weight: 600;
-                text-align: center;
-                margin-top: 4px;
                 margin-bottom: 3px;
-                white-space: nowrap;
             }}
             .legend-subnote {{
                 font-size: 9.5px;
@@ -648,15 +597,30 @@ def render_leaflet_fused_map(
                 <button class="nav-chip reset-chip" onclick="flyToLoc(28.6139, 77.2090, 10, 'Delhi-NCR')">🔄 NCR Full</button>
             </div>
 
-            <!-- Bottom Left Legend (only on full/simulator maps; rendered below map on Overview) -->
-            {legend_on_map_html}
+            <!-- Bottom Left Legend -->
+            <div class="map-legend-box">
+                <div class="legend-title">
+                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
+                </div>
+                <div class="legend-swatches">
+                    <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
+                    <div class="legend-swatch" style="background:#84cc16;" title="31-60 Satisfactory"></div>
+                    <div class="legend-swatch" style="background:#eab308;" title="61-90 Moderate"></div>
+                    <div class="legend-swatch" style="background:#f97316;" title="91-120 Poor"></div>
+                    <div class="legend-swatch" style="background:#ef4444;" title="121-250 Very Poor"></div>
+                    <div class="legend-swatch" style="background:#7f1d1d;" title="250+ Severe"></div>
+                    <div class="legend-swatch-hatch" title="Gap-filled model"></div>
+                </div>
+                <div class="legend-scale-labels">
+                    <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
+                </div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
+            </div>
 
             <canvas id="wind-stream-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:450; pointer-events:none; display:none;"></canvas>
             <div id="wind-dir-pill" style="position:absolute; bottom:48px; right:18px; z-index:1000; background:rgba(15,23,42,0.88); color:#e0f2fe; border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:4px 10px; font-size:11px; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.2); display:none;">💨 --</div>
             <div class="zoom-level-label" id="zoom-label">Delhi · Zoom 10</div>
         </div>
-
-        {legend_below_map_html}
 
         <!-- Interactive Time Prediction Cursor Below Map (Live Now -> +72h Forecast) -->
         <div class="map-time-cursor" id="map-time-cursor" style="display: {"block" if (prediction_frames and len(prediction_frames) > 1) else "none"};">
@@ -760,21 +724,20 @@ def render_leaflet_fused_map(
             function getAqiCat(pm) {{
                 for (var idx = 0; idx < categoriesList.length; idx++) {{
                     var c = categoriesList[idx];
-                    if (pm <= c.max) return c;
+                    if (pm >= c.min && pm <= c.max) return c;
                 }}
                 return categoriesList[categoriesList.length - 1];
             }}
 
-            // Initialize mutable current fields for grid & live stations using exact continuous threshold lookup
+            // Initialize mutable current fields for grid & live stations
             gridData.forEach(function(cell) {{
-                var cat0 = getAqiCat(cell.pm25);
                 cell.cur_pm25 = cell.pm25;
                 cell.cur_aod = cell.aod;
                 cell.cur_sigma = cell.sigma || 14.2;
-                cell.cur_cat = cat0.name;
-                cell.cur_color = cat0.color;
-                cell.cur_bg = cat0.bg;
-                cell.cur_text = cat0.text;
+                cell.cur_cat = cell.category;
+                cell.cur_color = cell.color;
+                cell.cur_bg = cell.bg_color;
+                cell.cur_text = cell.text_color;
             }});
             stationsData.forEach(function(st) {{
                 st.live_pm25 = st.pm25;
@@ -841,11 +804,9 @@ def render_leaflet_fused_map(
                     var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
                     var fillColor = cell.cur_color;
                     var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
-                    var isGapCell = Boolean(cell.is_gap_filled);
                     var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "rgba(255, 255, 255, 0.50)" : "rgba(255, 255, 255, 0.16)"));
-                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.5 : 0.2));
-                    var dashPattern = (isBoundaryCell || isGapCell) ? '3,2' : null;
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : "#ffffff");
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : 0.35);
 
                     if (layerMode === "aod") {{
                         var aodVal = cell.cur_aod;
@@ -862,33 +823,47 @@ def render_leaflet_fused_map(
                     var rect = L.rectangle(bounds, {{
                         color: strokeColor,
                         weight: strokeWidth,
-                        dashArray: dashPattern,
+                        dashArray: isBoundaryCell ? '3,3' : null,
                         fillColor: fillColor,
                         fillOpacity: fillOpacity
                     }}).addTo(map);
 
+                    // Gap-filled subtle hatch pattern overlay
+                    if (cell.is_gap_filled && layerMode !== "smooth") {{
+                        L.rectangle(bounds, {{
+                            color: "transparent",
+                            weight: 0,
+                            fillColor: "#0f172a",
+                            fillOpacity: 0.22
+                        }}).addTo(map);
+                    }}
+
                     // Hover interaction: Live update HUD for active cursor time
                     rect.on('mouseover', function() {{
-                        rect.setStyle({{ color: '#38bdf8', weight: 2.2 }});
+                        rect.setStyle({{ color: '#38bdf8', weight: 2.0 }});
+                        rect.bringToFront();
 
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
                         var timeTag = (fObj && fObj.is_forecast) ? (' (' + fObj.short_label + ' Forecast)') : '';
                         hudTitle.innerText = cell.nearest_station + timeTag;
                         hudCoords.innerText = cell.center_lat.toFixed(3) + '°N, ' + cell.center_lon.toFixed(3) + '°E';
                         hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cell.cur_bg}}; color:${{cell.cur_text}};">${{cell.cur_pm25}} µg/m³ (${{cell.cur_cat}})</span>`;
-                        hudAod.innerText = cell.cur_aod + ' (CAMS/AOD)';
+                        hudAod.innerText = cell.cur_aod + ' (MCD19A2)';
                         hudSigma.innerText = '± ' + cell.cur_sigma + ' µg/m³';
-                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'Satellite AOD Fused');
+                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'MODIS Satellite Fused');
                     }});
 
                     rect.on('mouseout', function() {{
-                        rect.setStyle({{ color: strokeColor, weight: strokeWidth, dashArray: dashPattern }});
+                        rect.setStyle({{ color: strokeColor, weight: strokeWidth }});
                     }});
 
                     rect.bindPopup(function() {{
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
-                        var hTxt = (fObj && fObj.is_forecast) ? ('Predicted ' + fObj.full_label) : 'Live 1×1 km Cell';
-                        var bLine = (maskDelhi && cell.delhi_mask_status === 'boundary') ? '<span>🗺️ Coverage: <strong>Partial NCT Delhi Boundary</strong></span>' : (maskDelhi ? '<span>🗺️ Coverage: <strong>Interior NCT Delhi</strong></span>' : '');
+                        var hTxt = (fObj && fObj.is_forecast) ? ((fObj.is_experimental ? 'Experimental ' : 'Predicted ') + fObj.full_label) : 'Live 1×1 km Cell';
+                        var ow = cell.delhi_overlap_weight !== undefined ? cell.delhi_overlap_weight : 1.0;
+                        var bLine = (maskDelhi && cell.delhi_mask_status === 'boundary')
+                            ? '<span>🗺️ Coverage: <strong>Partial Boundary (w=' + ow + ')</strong></span>'
+                            : (maskDelhi ? '<span>🗺️ Coverage: <strong>Interior NCT Delhi (w=1.0)</strong></span>' : '');
                         return `
                             <div class="custom-cell-popup">
                                 <div class="popup-station-name">${{cell.nearest_station}} (${{hTxt}})</div>
@@ -1143,7 +1118,7 @@ def render_leaflet_fused_map(
                     var isWorst = st.is_worst;
                     var isTarget = (selectedStation && selectedStation !== "None" && selectedStation !== "All stations" &&
                         (st.name.toLowerCase() === selectedStation.toLowerCase() || st.name.toLowerCase().indexOf(selectedStation.toLowerCase()) !== -1));
-                    var markerColor = getAqiCat(st.cur_pm25).color;
+                    var markerColor = st.cur_pm25 >= 121 ? "#ef4444" : st.cur_pm25 >= 91 ? "#f97316" : st.cur_pm25 >= 61 ? "#eab308" : "#22c55e";
                     var ringStyle = isTarget ? "box-shadow: 0 0 0 4px #38bdf8, 0 4px 12px rgba(0,0,0,0.45); transform: scale(1.15);" : "";
 
                     var badgeHtml = `
@@ -1199,14 +1174,28 @@ def render_leaflet_fused_map(
                 var pmPillEl = document.getElementById('tc-pm-pill');
 
                 if (f.is_forecast) {{
-                    badgeEl.className = 'tc-badge tc-badge-pred';
-                    badgeEl.innerText = '🔮 PREDICTED';
+                    if (f.is_experimental || f.offset_h > 24) {{
+                        badgeEl.className = 'tc-badge tc-badge-pred';
+                        badgeEl.style.background = 'rgba(245, 158, 11, 0.22)';
+                        badgeEl.style.color = '#fcd34d';
+                        badgeEl.style.borderColor = 'rgba(245, 158, 11, 0.45)';
+                        badgeEl.innerText = '⚠ EXPERIMENTAL NWP';
+                    }} else {{
+                        badgeEl.className = 'tc-badge tc-badge-pred';
+                        badgeEl.style.background = '';
+                        badgeEl.style.color = '';
+                        badgeEl.style.borderColor = '';
+                        badgeEl.innerText = '🔮 EVALUATED ML';
+                    }}
                     if (hudDot) {{
-                        hudDot.style.background = '#a78bfa';
-                        hudDot.style.boxShadow = '0 0 8px #a78bfa';
+                        hudDot.style.background = (f.is_experimental || f.offset_h > 24) ? '#f59e0b' : '#a78bfa';
+                        hudDot.style.boxShadow = (f.is_experimental || f.offset_h > 24) ? '0 0 8px #f59e0b' : '0 0 8px #a78bfa';
                     }}
                 }} else {{
                     badgeEl.className = 'tc-badge tc-badge-live';
+                    badgeEl.style.background = '';
+                    badgeEl.style.color = '';
+                    badgeEl.style.borderColor = '';
                     badgeEl.innerText = '● LIVE NOW';
                     if (hudDot) {{
                         hudDot.style.background = '#10b981';
@@ -1218,19 +1207,22 @@ def render_leaflet_fused_map(
 
                 var displayMean = f.mean_pm25;
                 if (maskDelhi && gridData.length > 0 && f.cell_pm) {{
-                    var dSum = 0.0, dCnt = 0;
+                    var dSum = 0.0, dW = 0.0;
                     for (var mi = 0; mi < gridData.length; mi++) {{
                         if (gridData[mi].in_delhi !== false && f.cell_pm[mi] !== undefined) {{
-                            dSum += f.cell_pm[mi];
-                            dCnt++;
+                            var cw = gridData[mi].delhi_overlap_weight !== undefined ? Number(gridData[mi].delhi_overlap_weight) : 1.0;
+                            if (cw > 0) {{
+                                dSum += f.cell_pm[mi] * cw;
+                                dW += cw;
+                            }}
                         }}
                     }}
-                    if (dCnt > 0) displayMean = Math.round((dSum / dCnt) * 10) / 10;
+                    if (dW > 0) displayMean = Math.round((dSum / dW) * 10) / 10;
                 }}
                 var mCat = getAqiCat(displayMean);
                 pmPillEl.style.background = mCat.bg;
                 pmPillEl.style.color = mCat.text;
-                pmPillEl.innerText = (maskDelhi ? 'NCT Delhi Mean ' : 'Mean ') + displayMean + ' µg/m³ · ' + mCat.name;
+                pmPillEl.innerText = (maskDelhi ? 'NCT Delhi Weighted Mean ' : 'Mean ') + displayMean + ' µg/m³ · ' + mCat.name;
 
                 // Update tick active state
                 var tickBtns = document.querySelectorAll('.tc-tick-btn');
@@ -1239,7 +1231,8 @@ def render_leaflet_fused_map(
                 }});
 
                 // Update top-left HUD summary for selected time cursor
-                hudTitle.innerText = f.is_forecast ? ((maskDelhi ? 'NCT Delhi ' : 'Urban Delhi 1×1 km ') + '(' + f.short_label + ' Forecast)') : (maskDelhi ? 'NCT Delhi 1×1 km Masked' : 'Urban Delhi 1×1 km (2,025 cells)');
+                var fTag = (f.is_experimental || f.offset_h > 24) ? 'Experimental NWP' : 'Forecast';
+                hudTitle.innerText = f.is_forecast ? ((maskDelhi ? 'NCT Delhi ' : 'Urban Delhi 1×1 km ') + '(' + f.short_label + ' ' + fTag + ')') : (maskDelhi ? 'NCT Delhi 1×1 km Masked' : 'Urban Delhi 1×1 km (2,025 cells)');
                 hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{displayMean}} µg/m³ (${{mCat.name}})</span>`;
                 hudAod.innerText = f.aod + ' (CAMS/AOD)';
                 hudSigma.innerText = '± ' + f.uncertainty_sigma + ' µg/m³';
@@ -1345,12 +1338,7 @@ def render_leaflet_fused_map(
     </body>
     </html>
     """
-    extra_h = 16
-    if is_overview:
-        extra_h += 102
-    if prediction_frames and len(prediction_frames) > 1:
-        extra_h += 104
-    total_height = height + extra_h
+    total_height = height + (116 if (prediction_frames and len(prediction_frames) > 1) else 16)
     components.html(html_code, height=total_height)
 
 def render_combined_hotspot_map(
@@ -1372,7 +1360,7 @@ def render_combined_hotspot_map(
         filtered_hotspots = hotspots
         
     hotspots_json = _safe_json_dumps(filtered_hotspots)
-
+    
     html_code = f"""
     <!DOCTYPE html>
     <html lang="en">

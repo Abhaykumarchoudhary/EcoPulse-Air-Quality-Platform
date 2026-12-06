@@ -164,7 +164,9 @@ def render_model_perf_view():
                 strat_rows_html += f"<div style='background:#f8fafc; padding:6px 8px; border-radius:6px;'><div style='font-size:10px; font-weight:700; color:#64748b; margin-bottom:2px;'>By PM₂.₅ Band</div>{b_lines}</div>"
             strat_rows_html += "</div></div>"
 
-        st.markdown(f"""
+    unc_cal = unc.get("n_cal", 5000)
+    unc_eval = unc.get("n_eval", 20000)
+    st.markdown(f"""
         <div class="content-box-card" style="margin-top: 14px; padding: 16px;">
             <div class="card-title-text" style="margin-bottom: 10px;">
                 Prediction Uncertainty (90% CQR) <span class="help-circle-btn" title="Nominal 90% prediction interval calibrated via disjoint Conformalized Quantile Regression.">?</span>
@@ -184,7 +186,7 @@ def render_model_perf_view():
                 </div>
             </div>
             <div style="font-size: 11px; color: #64748b;">
-                {unc_method}
+                Disjoint 2026 splits: Calibration (n={unc_cal:,}) · Evaluation (n={unc_eval:,}) · {unc_method}
             </div>
             {strat_rows_html}
         </div>

@@ -69,7 +69,7 @@ def render_fused_map_view():
     aq = bundle["aq"]
     weather = bundle["weather"]
     stations = bundle["stations"]
-    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather, stations=stations)
+    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
     prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
 
     filter_area = st.session_state.get("filter_area", "All Delhi-NCR")
@@ -114,7 +114,7 @@ def render_fused_map_view():
     if "layer_option" not in st.session_state:
         st.session_state["layer_option"] = "Fused 1 km Grid (Crisp)"
     if "map_opacity" not in st.session_state:
-        st.session_state["map_opacity"] = 88
+        st.session_state["map_opacity"] = 65
     if "basemap_theme" not in st.session_state:
         st.session_state["basemap_theme"] = "OpenStreetMap (Real Streets)"
     if "show_stations" not in st.session_state:
@@ -193,6 +193,7 @@ def render_fused_map_view():
                 "is_gap_filled": c.get("is_gap_filled", False),
                 "in_nct_delhi": c.get("in_delhi", True),
                 "delhi_mask_status": c.get("delhi_mask_status", "interior"),
+                "delhi_overlap_weight": c.get("delhi_overlap_weight", 1.0),
                 "nearest_monitoring_station": c.get("nearest_station"),
                 "lat_min": c.get("lat_min"),
                 "lat_max": c.get("lat_max"),
@@ -287,12 +288,22 @@ def render_fused_map_view():
         # Data Export Card in Sidebar
         cur_date_str = AVAILABLE_DATES[st.session_state["timeline_date_idx"]]
         cur_date_slug = cur_date_str.lower().replace(" ", "_").replace("(", "").replace(")", "")
-        grid_scope_lbl = f"{len(export_source):,} NCT Delhi" if st.session_state["mask_delhi"] else f"{len(export_source):,}"
+        if st.session_state["mask_delhi"]:
+            n_int = sum(1 for c in export_source if c.get("delhi_mask_status") == "interior")
+            n_bnd = sum(1 for c in export_source if c.get("delhi_mask_status") == "boundary")
+            w_sum = sum(float(c.get("delhi_overlap_weight", 1.0)) for c in export_source)
+            w_mean = round(sum(float(c["pm25"]) * float(c.get("delhi_overlap_weight", 1.0)) for c in export_source) / max(w_sum, 1.0), 1)
+            export_note = (
+                f"Export {len(export_source):,} NCT Delhi cells ({n_int:,} interior + {n_bnd} weighted boundary) "
+                f"· Area-weighted mean: <strong>{w_mean} µg/m³</strong>."
+            )
+        else:
+            export_note = f"Export all {len(export_source):,} grid cells (1×1 km) with ML PM₂.₅ estimates, AOD, and uncertainty (±σ)."
         st.markdown(f"""
         <div class="content-box-card" style="padding: 16px; margin-top: 14px; margin-bottom: 8px;">
             <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">Export Surface Data</div>
             <p style="font-size: 11.5px; color: #64748b; line-height: 1.45; margin-bottom: 10px;">
-                Export {grid_scope_lbl} grid cells (1×1 km) with ML PM₂.₅ estimates, AOD, and uncertainty (±σ).
+                {export_note}
             </p>
         </div>
         """, unsafe_allow_html=True)

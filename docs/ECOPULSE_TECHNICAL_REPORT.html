@@ -41,8 +41,8 @@
 <h2>1. Scientific Audit &amp; Zero-Leakage Architecture</h2>
 <ul>
   <li><strong>Zero Target Leakage:</strong> Historical <code>aod</code> and <code>blh</code> derive exclusively from <strong>Open-Meteo CAMS Reanalysis AOD</strong> (IDW 5 Delhi anchors) and <strong>ERA5 BLH</strong> (with meteorology-only RF gap-fill for Jan–Jul 2024). Station wind speed (m/s → km/h) and pressure (mmHg → hPa) are unit-harmonized, with imputation medians restricted to training data.</li>
-  <li><strong>Grid Honesty:</strong> The 45×45 grid covers a 45 km × 45 km (2,025 km²) urban Delhi study domain at exact 1.0×1.0 km prediction resolution, distinct from full multi-state NCR administrative area.</li>
-  <li><strong>+72h Cursor Transparency:</strong> Only <code>+1h..+24h</code> use trained RF residual-delta models; <code>+36h..+72h</code> blend 20% <code>+24h</code> RF anchor with 80% Open-Meteo CAMS+ERA5 NWP forecasts.</li>
+  <li><strong>Grid &amp; Boundary-Cell Policy:</strong> The 45×45 grid (2,025 cells at 1.0×1.0 km) spans a 45×45 km (2,025 km²) urban Delhi extent. When masked to <code>delhi_boundary.geojson</code>, <strong>1,404 cells intersect NCT Delhi</strong> (1,234 interior with weight <code>w=1.0</code> + 170 partially intersecting boundary cells with weight <code>w=hits/5 ∈ [0.2, 0.8]</code>; 621 outside cells hidden). Both exported CSVs and masked map/cursor means apply these exact overlap weights (<code>Σ PM₂.₅·w / Σ w</code>).</li>
+  <li><strong>Evaluated vs. Experimental Forecasts:</strong> Only <code>+1h..+24h</code> use trained and evaluated RF delta models; <code>+36h..+72h</code> are explicitly labeled as <strong>Experimental Extended NWP</strong> (80% CAMS+ERA5 + 20% +24h RF anchor).</li>
 </ul>
 
 <h2>2. Temporal Holdout Benchmark (2023–2025 → Jan 01 – Dec 03, 2026)</h2>
@@ -57,23 +57,23 @@
   <strong>Why Temporal Holdout R² = 0.26:</strong> Coarse (~40 km) CAMS reanalysis AOD misses micro-scale traffic/industrial gradients (AOD-only linear R² = 0.00), and 2026 exhibited a baseline shift (residual mean -21.88 µg/m³, higher mean BLH 592.8 m, lower mean PM₂.₅).
 </div>
 
-<h2>3. Spatial Generalization: 10-Station LOSO Cross-Validation (Separate from Temporal Holdout)</h2>
-<p>Models trained on the remaining 50 stations (2023–2026) evaluate transferability to these 10 held-out Delhi stations (mean LOSO <strong>R² = 0.637</strong>, mean <strong>MAE = 36.7 µg/m³</strong>):</p>
+<h2>3. Spatial Generalization: All 10 Held-Out LOSO Stations (Separate from Temporal Holdout)</h2>
+<p>Models trained on the remaining 50 stations (2023–2026) evaluate spatial transferability across all historical hours of these <strong>10 held-out Delhi stations</strong> (mean LOSO <strong>R² = 0.637</strong>, mean <strong>MAE = 36.7 µg/m³</strong>):</p>
 <table>
-  <thead><tr><th>Held-Out Station</th><th style="text-align:right">LOSO MAE (µg/m³)</th><th style="text-align:right">LOSO R²</th><th>Profile</th></tr></thead>
-  <tbody><tr><td><strong>Anand Vihar</strong></td><td class='num'>44.9</td><td class='num'>0.551</td><td><span class='tag-warn'>Worst Hotspot</span></td></tr>
-<tr><td><strong>Jahangirpuri</strong></td><td class='num'>39.9</td><td class='num'>0.648</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>ITO</strong></td><td class='num'>31.1</td><td class='num'>0.642</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Wazirpur</strong></td><td class='num'>36.6</td><td class='num'>0.684</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Rohini</strong></td><td class='num'>36.6</td><td class='num'>0.666</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Dwarka Sec 8</strong></td><td class='num'>33.5</td><td class='num'>0.630</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Punjabi Bagh</strong></td><td class='num'>36.8</td><td class='num'>0.654</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>R K Puram</strong></td><td class='num'>37.3</td><td class='num'>0.597</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Okhla Phase 2</strong></td><td class='num'>29.2</td><td class='num'>0.735</td><td>Delhi Benchmark</td></tr>
-<tr><td><strong>Bawana</strong></td><td class='num'>40.9</td><td class='num'>0.564</td><td>Delhi Benchmark</td></tr></tbody>
+  <thead><tr><th style="text-align:right">#</th><th>Held-Out Station</th><th style="text-align:right">Obs (n)</th><th style="text-align:right">LOSO MAE (µg/m³)</th><th style="text-align:right">LOSO R²</th><th>Profile</th></tr></thead>
+  <tbody><tr><td class='num'>1</td><td><strong>Anand Vihar</strong></td><td class='num'>30,986</td><td class='num'>44.9</td><td class='num'>0.551</td><td><span class='tag-warn'>Worst Hotspot</span></td></tr>
+<tr><td class='num'>2</td><td><strong>Jahangirpuri</strong></td><td class='num'>32,458</td><td class='num'>39.9</td><td class='num'>0.648</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>3</td><td><strong>ITO</strong></td><td class='num'>32,175</td><td class='num'>31.1</td><td class='num'>0.642</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>4</td><td><strong>Wazirpur</strong></td><td class='num'>33,272</td><td class='num'>36.6</td><td class='num'>0.684</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>5</td><td><strong>Rohini</strong></td><td class='num'>33,503</td><td class='num'>36.6</td><td class='num'>0.666</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>6</td><td><strong>Dwarka Sec 8</strong></td><td class='num'>33,539</td><td class='num'>33.5</td><td class='num'>0.630</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>7</td><td><strong>Punjabi Bagh</strong></td><td class='num'>32,512</td><td class='num'>36.8</td><td class='num'>0.654</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>8</td><td><strong>R K Puram</strong></td><td class='num'>32,618</td><td class='num'>37.3</td><td class='num'>0.597</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>9</td><td><strong>Okhla Phase 2</strong></td><td class='num'>33,307</td><td class='num'>29.2</td><td class='num'>0.735</td><td>Delhi Benchmark</td></tr>
+<tr><td class='num'>10</td><td><strong>Bawana</strong></td><td class='num'>32,963</td><td class='num'>40.9</td><td class='num'>0.564</td><td>Delhi Benchmark</td></tr></tbody>
 </table>
 
-<h2>4. Explainability (TreeSHAP mean |SHAP|) &amp; Stratified 90% CQR Uncertainty</h2>
+<h2>4. Explainability (TreeSHAP mean |SHAP|) &amp; Disjoint 2026 CQR Uncertainty</h2>
 <table>
   <thead><tr><th>Feature</th><th style="text-align:right">Mean |SHAP| (µg/m³)</th></tr></thead>
   <tbody><tr><td><strong>Month (cos)</strong> (<code>cos_month</code>)</td><td class='num'>38.282</td></tr>
@@ -83,9 +83,9 @@
 <tr><td><strong>AOD</strong> (<code>aod</code>)</td><td class='num'>7.495</td></tr>
 <tr><td><strong>Latitude</strong> (<code>latitude</code>)</td><td class='num'>6.189</td></tr></tbody>
 </table>
-<p><strong>Conformalized Quantile Forest (CQR):</strong> Nominal 90% PI calibrated on <code>n_cal=5,000</code> and evaluated on disjoint <code>n_eval=20,000</code> 2026 test rows. Raw 90% tree coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> via symmetric widening adjustment <code>±32.7 µg/m³</code> (average full interval width <strong>163.2 µg/m³</strong>).</p>
+<p><strong>Disjoint 2026 CQR Partitioning (296,955 total rows):</strong> <code>n_cal=5,000</code> disjoint calibration rows fit <code>q_adj = ±32.7 µg/m³</code>; a separate non-overlapping <code>n_eval=20,000</code> evaluation partition tests empirical coverage (remaining 271,955 rows stay uncalibrated). Raw 90% coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> (average full interval width <strong>163.2 µg/m³</strong>).</p>
 <table>
-  <thead><tr><th>Stratum (Season / PM₂.₅ Band)</th><th style="text-align:right">Test Samples</th><th style="text-align:right">Empirical Coverage</th><th style="text-align:right">Avg Width (µg/m³)</th></tr></thead>
+  <thead><tr><th>Stratum (Season / PM₂.₅ Band)</th><th style="text-align:right">Eval Samples</th><th style="text-align:right">Empirical Coverage</th><th style="text-align:right">Avg Width (µg/m³)</th></tr></thead>
   <tbody><tr><td>Winter (Nov-Feb)</td><td class='num'>5,584</td><td class='num'>81.1%</td><td class='num'>253.3</td></tr>
 <tr><td>Summer (Mar-Jun)</td><td class='num'>7,239</td><td class='num'>94.4%</td><td class='num'>137.2</td></tr>
 <tr><td>Monsoon (Jul-Sep)</td><td class='num'>4,919</td><td class='num'>96.6%</td><td class='num'>88.0</td></tr>
@@ -96,15 +96,20 @@
 <tr><td>Severe (&gt;250)</td><td class='num'>720</td><td class='num'>77.2%</td><td class='num'>286.2</td></tr></tbody>
 </table>
 
-<h2>5. Hourly Residual-Delta Forecasting (+1h to +24h) &amp; +72h Blending</h2>
+<h2>5. Evaluated ML Forecasts (+1h..+24h) vs. Experimental NWP (+36h..+72h)</h2>
+<h3>Part A — Evaluated Trained ML Models (+1h to +24h)</h3>
 <table>
-  <thead><tr><th>Horizon</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE</th><th style="text-align:right">MAE</th><th style="text-align:right">±σ</th><th style="text-align:right">Test Obs</th><th>Method</th></tr></thead>
-  <tbody><tr><td><strong>+1h</strong></td><td class='num'>0.911</td><td class='num'>21.7</td><td class='num'>12.3</td><td class='num'>±4.8</td><td class='num'>290,989</td><td>Trained RF Delta Model</td></tr>
-<tr><td><strong>+3h</strong></td><td class='num'>0.779</td><td class='num'>34.0</td><td class='num'>20.8</td><td class='num'>±10.2</td><td class='num'>281,722</td><td>Trained RF Delta Model</td></tr>
-<tr><td><strong>+6h</strong></td><td class='num'>0.683</td><td class='num'>40.9</td><td class='num'>26.0</td><td class='num'>±15.2</td><td class='num'>269,993</td><td>Trained RF Delta Model</td></tr>
-<tr><td><strong>+12h</strong></td><td class='num'>0.630</td><td class='num'>44.2</td><td class='num'>28.8</td><td class='num'>±16.1</td><td class='num'>250,933</td><td>Trained RF Delta Model</td></tr>
-<tr><td><strong>+24h</strong></td><td class='num'>0.594</td><td class='num'>46.3</td><td class='num'>30.4</td><td class='num'>±18.7</td><td class='num'>222,541</td><td>Trained RF Delta Model</td></tr>
-<tr><td><strong>+36h..+72h</strong></td><td class='num'>—</td><td class='num'>—</td><td class='num'>—</td><td class='num'>NWP Spread</td><td class='num'>Live API</td><td>20% +24h RF anchor + 80% CAMS/ERA5 NWP</td></tr></tbody>
+  <thead><tr><th>Horizon</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE</th><th style="text-align:right">MAE</th><th style="text-align:right">±σ</th><th style="text-align:right">Test Obs</th><th>Status</th></tr></thead>
+  <tbody><tr><td><strong>+1h</strong></td><td class='num'>0.911</td><td class='num'>21.7</td><td class='num'>12.3</td><td class='num'>±4.8</td><td class='num'>290,989</td><td>Evaluated ML Forecast</td></tr>
+<tr><td><strong>+3h</strong></td><td class='num'>0.779</td><td class='num'>34.0</td><td class='num'>20.8</td><td class='num'>±10.2</td><td class='num'>281,722</td><td>Evaluated ML Forecast</td></tr>
+<tr><td><strong>+6h</strong></td><td class='num'>0.683</td><td class='num'>40.9</td><td class='num'>26.0</td><td class='num'>±15.2</td><td class='num'>269,993</td><td>Evaluated ML Forecast</td></tr>
+<tr><td><strong>+12h</strong></td><td class='num'>0.630</td><td class='num'>44.2</td><td class='num'>28.8</td><td class='num'>±16.1</td><td class='num'>250,933</td><td>Evaluated ML Forecast</td></tr>
+<tr><td><strong>+24h</strong></td><td class='num'>0.594</td><td class='num'>46.3</td><td class='num'>30.4</td><td class='num'>±18.7</td><td class='num'>222,541</td><td>Evaluated ML Forecast</td></tr></tbody>
+</table>
+<h3>Part B — Experimental Extended NWP Forecast (+36h to +72h — Un-Evaluated)</h3>
+<table>
+  <thead><tr><th>Horizons</th><th>Status</th><th>Formulation</th></tr></thead>
+  <tbody><tr><td><strong>+36h..+72h</strong></td><td><span class='tag-warn'>Experimental NWP (Un-evaluated)</span></td><td>80% Open-Meteo CAMS+ERA5 NWP + 20% +24h RF anchor & downwind plume advection (labeled ⚠ EXPERIMENTAL NWP in UI).</td></tr></tbody>
 </table>
 
 <h2>6. Carbon Intelligence Scope (Climate TRACE v5.11.0 · NCT Delhi IND.25_1)</h2>
