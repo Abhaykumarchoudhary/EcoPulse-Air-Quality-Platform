@@ -4,7 +4,7 @@
 **Document Reference:** ECOPULSE-TECH-2026-V3.0  
 **Project:** Final Year Project (FYP) / Capstone Engineering  
 **Lead Author & Engineer:** Abhay Kumar Choudhary & Research Team  
-**Study Domain (Spatial Grid):** Urban Delhi Core (28.42°N – 28.84°N, 76.95°E – 77.38°E; ~46.7 km × 42.1 km ≈ 1,965 km², discretized into 32 × 32 = 1,024 prediction cells at ~1.46 km × 1.32 km spacing)  
+**Study Domain (Spatial Grid):** Urban Delhi Core (28.4270°N – 28.8330°N, 76.9350°E – 77.3956°E; 45 km × 45 km = 2,025 km², discretized into 45 × 45 = 2,025 prediction cells at 1.0 km × 1.0 km spacing)  
 **Carbon Inventory Scope:** NCT of Delhi (GADM `IND.25_1`), Jan 2021 – Jul 2026  
 **System Repository:** https://github.com/Abhaykumarchoudhary/EcoPulse-Air-Quality-Platform
 
@@ -21,7 +21,7 @@ Urban air quality monitoring in Delhi faces four core engineering challenges:
 ### Key Scope & Methodological Clarifications (V3.0 Leakage-Free Standard)
 - **Multi-Year Monitoring Archive:** **`1,094,930` deduplicated station-hour observations across `51` Delhi monitoring stations** (`2023-2025` train: `797,975` obs; Chronological Holdout Test: **`Jan 01, 2026 – Dec 03, 2026 (chronological holdout)`**, `296,955` obs—up to the latest available 2026 record rather than an incomplete full year).
 - **Zero Target Leakage:** Historical AOD and BLH are fused exclusively from independent **Open-Meteo CAMS Reanalysis AOD** (`~40 km` regional resolution, IDW-interpolated across 5 Delhi anchors) and **ERA5 Planetary Boundary Layer Height** (with meteorology-only gap-fill for the Jan–Jul 2024 ERA5 BLH gap), plus unit-harmonized station meteorology (`WS m/s -> km/h`, `BP mmHg -> hPa`). No `PM2.5` values are ever used to construct spatial fusion inputs.
-- **Prediction Grid Definition:** The interactive map renders a **32 × 32 (`1,024`-cell) prediction grid (~1.46 km × 1.32 km cell spacing)** covering the **~1,965 km² urban Delhi study core**, rather than full-NCR observational precision.
+- **Prediction Grid Definition:** The interactive map renders a **45 × 45 (`2,025`-cell) prediction grid at exact `1.0 km × 1.0 km` resolution** covering the **2,025 km² urban Delhi study core**, rather than the full ~55,000 km² administrative NCR.
 - **Forecasting Scope:** Trained Random Forest residual-delta models (`forecast_{1,3,6,12,24}h.joblib`) cover **`+1h` to `+24h`**. Longer cursor horizons (`+36h` to `+72h`) anchor at the `+24h` RF prediction (20% weight) and blend **80% Open-Meteo CAMS + ERA5 NWP forecasts** with downwind plume advection.
 
 ---

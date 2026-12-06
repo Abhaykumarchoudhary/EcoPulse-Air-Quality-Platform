@@ -7,13 +7,16 @@ Aligned with Delhi-NCR geospatial coordinates and CPCB standards.
 DELHI_CENTER = [28.6139, 77.2090]
 DELHI_ZOOM = 10
 
-# Bounding coordinates for 1 km grid generation (Delhi-NCR core domain)
-# Lat: approx 28.40 to 28.85, Lon: approx 76.95 to 77.40
+# Bounding coordinates for 45x45 grid (each cell = 1.00 km x 1.00 km -> 45 km x 45 km = 2,025 km²)
+# At 28.63°N: 1 km lat ≈ 0.009023°, 1 km lon ≈ 0.010235°
+GRID_ROWS = 45
+GRID_COLS = 45
+GRID_CELL_KM = 1.0
 NCR_BOUNDS = {
-    "lat_min": 28.42,
-    "lat_max": 28.84,
-    "lon_min": 76.95,
-    "lon_max": 77.38,
+    "lat_min": 28.4270,
+    "lat_max": 28.8330,
+    "lon_min": 76.9350,
+    "lon_max": 77.3956,
 }
 
 # Regional sub-domain presets matching Sidebar "Area" filter

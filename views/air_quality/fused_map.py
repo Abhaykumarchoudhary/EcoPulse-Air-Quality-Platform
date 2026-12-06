@@ -104,7 +104,7 @@ def render_fused_map_view():
         stations, filter_area=filter_area, focus_station=st.session_state.get("selected_station")
     )
     
-    # Build real CSV export data from 1,024 active grid cells
+    # Build real CSV export data from 2,025 active 1x1 km grid cells
     import pandas as pd
     export_rows = []
     for c in active_grid:
@@ -278,7 +278,7 @@ def render_fused_map_view():
         <div class="content-box-card" style="padding: 16px; margin-top: 14px; margin-bottom: 8px;">
             <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">Export Surface Data</div>
             <p style="font-size: 11.5px; color: #64748b; line-height: 1.45; margin-bottom: 10px;">
-                Export all 1,024 1 km grid cells with machine learning PM₂.₅ estimates, satellite AOD, and uncertainty (±σ).
+                Export all 2,025 grid cells (1×1 km) with machine learning PM₂.₅ estimates, AOD, and uncertainty (±σ).
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -352,5 +352,5 @@ def render_fused_map_view():
             mime="text/csv",
             key="btn_dl_csv_timeline",
             use_container_width=True,
-            help="Download all 1,024 1 km cells as CSV"
+            help="Download all 2,025 1×1 km cells as CSV"
         )

@@ -1,8 +1,8 @@
 """
-Geospatial PM2.5 prediction grid generator for urban Delhi (32x32 = 1,024 cells).
+Geospatial PM2.5 prediction grid generator for urban Delhi (45x45 = 2,025 cells, 1.0 km × 1.0 km each).
 Executes direct batch inference through the trained Random Forest / XGBoost fusion models
-and AOD-free model (`models/rf_pm25_gapfill.joblib`) over the ~1,965 km² Delhi core bounds
-(28.42°N–28.84°N, 76.95°E–77.38°E; ~1.46 km × 1.32 km cell spacing).
+and AOD-free model (`models/rf_pm25_gapfill.joblib`) over the 45 km × 45 km (2,025 km²) Delhi core
+(28.4270°N–28.8330°N, 76.9350°E–77.3956°E).
 """
 import os
 import json
@@ -10,7 +10,7 @@ import joblib
 import numpy as np
 import streamlit as st
 from typing import List, Dict, Any, Optional
-from config import NCR_BOUNDS, get_pm25_category
+from config import NCR_BOUNDS, GRID_ROWS, GRID_COLS, get_pm25_category
 from data.stations import STATIONS
 
 XGB_FUSION_MODEL_PATH = os.path.join("models", "xgb_pm25_fusion.joblib")
@@ -48,10 +48,10 @@ def _get_models():
 
     return fusion_model, gapfill_model
 
-def generate_ncr_grid(rows: int = 32, cols: int = 32, seed: int = 42) -> List[Dict[str, Any]]:
+def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 42) -> List[Dict[str, Any]]:
     """
-    Generates a 32x32 (1,024-cell) prediction grid (~1.46 km x 1.32 km cell spacing)
-    covering the ~1,965 km² urban Delhi study domain using trained fusion & gap-fill models.
+    Generates a 45x45 (2,025-cell) prediction grid at exact 1.0 km x 1.0 km resolution
+    covering the 45 km x 45 km (2,025 km²) urban Delhi study domain using trained fusion & gap-fill models.
     """
     np.random.seed(seed)
     
@@ -197,8 +197,8 @@ def generate_ncr_grid(rows: int = 32, cols: int = 32, seed: int = 42) -> List[Di
         
     return grid
 
-# Precompute standard grid (1,024 cells) for instant rendering
-DEFAULT_GRID = generate_ncr_grid(rows=32, cols=32)
+# Precompute standard 45x45 1x1 km grid (2,025 cells) for instant rendering
+DEFAULT_GRID = generate_ncr_grid(rows=GRID_ROWS, cols=GRID_COLS)
 
 def get_grid_stats(grid: List[Dict[str, Any]]) -> Dict[str, Any]:
     pm_vals = [c["pm25"] for c in grid]

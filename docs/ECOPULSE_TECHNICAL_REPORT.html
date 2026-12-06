@@ -31,7 +31,7 @@
   <h1>EcoPulse: Satellite-Fused Air Quality &amp; Carbon Intelligence Platform</h1>
   <div class="meta">
     <strong>Engineering Team:</strong> Abhay Kumar Choudhary &amp; Research Team ·
-    <strong>Urban Grid Scope:</strong> 32×32 (1,024 cells, ~1.46×1.32 km spacing) across ~1,965 km² urban Delhi core (28.42°N–28.84°N, 76.95°E–77.38°E)<br>
+    <strong>Urban Grid Scope:</strong> 45×45 (2,025 cells, 1.0×1.0 km each) across 2,025 km² urban Delhi core (28.4270°N–28.8330°N, 76.9350°E–77.3956°E)<br>
     <strong>Archive:</strong> 1,094,930 station-hour obs across 51 stations ·
     <strong>Train:</strong> 2023-2025 (797,975 obs) ·
     <strong>Chronological Holdout Test:</strong> Jan 01, 2026 – Dec 03, 2026 (chronological holdout) (296,955 obs)
@@ -41,7 +41,7 @@
 <h2>1. Scientific Audit &amp; Zero-Leakage Architecture</h2>
 <ul>
   <li><strong>Zero Target Leakage:</strong> Historical <code>aod</code> and <code>blh</code> derive exclusively from <strong>Open-Meteo CAMS Reanalysis AOD</strong> (IDW 5 Delhi anchors) and <strong>ERA5 BLH</strong> (with meteorology-only RF gap-fill for Jan–Jul 2024). Station wind speed (m/s → km/h) and pressure (mmHg → hPa) are unit-harmonized, with imputation medians restricted to training data.</li>
-  <li><strong>Grid Honesty:</strong> The 32×32 grid covers the ~1,965 km² urban Delhi study domain (~1.46×1.32 km prediction resolution), distinct from full multi-state NCR administrative area.</li>
+  <li><strong>Grid Honesty:</strong> The 45×45 grid covers a 45 km × 45 km (2,025 km²) urban Delhi study domain at exact 1.0×1.0 km prediction resolution, distinct from full multi-state NCR administrative area.</li>
   <li><strong>+72h Cursor Transparency:</strong> Only <code>+1h..+24h</code> use trained RF residual-delta models; <code>+36h..+72h</code> blend 20% <code>+24h</code> RF anchor with 80% Open-Meteo CAMS+ERA5 NWP forecasts.</li>
 </ul>
 

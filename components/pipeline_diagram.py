@@ -29,7 +29,7 @@ def render_pipeline_stepper():
         '<div class="pipeline-step-card pipeline-step-white">'
         '<div class="pipeline-step-icon">🗺️</div>'
         '<div class="pipeline-step-title">Map</div>'
-        '<div class="pipeline-step-subtitle">32×32 urban Delhi grid</div>'
+        '<div class="pipeline-step-subtitle">45×45 1×1 km Delhi grid</div>'
         '</div>'
         '</div>'
         '</div>'

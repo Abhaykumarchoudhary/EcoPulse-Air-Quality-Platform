@@ -613,7 +613,7 @@ def fetch_live_forecast_data() -> Dict[str, Any]:
 
 def generate_live_grid(base_grid: List[Dict[str, Any]], live_pm: float, live_aod: float, live_weather: Dict[str, Any]) -> List[Dict[str, Any]]:
     """
-    Adjusts the 32x32 (1,024-cell) urban Delhi prediction grid according to the live regional PM2.5,
+    Adjusts the 45x45 (2,025-cell, 1x1 km) urban Delhi prediction grid according to live regional PM2.5,
     live CAMS aerosol optical depth (AOD), and meteorological wind speed.
     """
     base_mean = 112.0

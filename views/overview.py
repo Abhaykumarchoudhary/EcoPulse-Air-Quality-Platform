@@ -111,7 +111,7 @@ def render_overview_page():
             st.markdown(
                 '<div class="card-header-row map-card-header" style="margin-bottom: 8px;">'
                 '<div class="card-title-text">'
-                'Fused PM₂.₅ <span class="help-circle-btn" title="1,024-cell (32×32, ~1.4 km spacing) prediction grid across the ~1,965 km² urban Delhi core, fusing CAMS/satellite AOD, CPCB/OpenAQ ground monitors, and ERA5 meteorology.">ℹ</span>'
+                'Fused PM₂.₅ <span class="help-circle-btn" title="2,025-cell (45×45, exact 1×1 km) prediction grid across the 2,025 km² urban Delhi core, fusing CAMS/satellite AOD, CPCB/OpenAQ ground monitors, and ERA5 meteorology.">ℹ</span>'
                 '</div>'
                 '<div class="card-actions-row">'
                 '<span class="pill-btn-small">CSV · PNG</span>'
@@ -191,7 +191,7 @@ def render_overview_page():
                 '<div class="card-title-text" style="font-size: 16px; margin-bottom: 8px;">About this project</div>'
                 '<p style="font-size: 12.5px; color: #475569; line-height: 1.55; margin: 0;">'
                 'EcoPulse fuses CAMS/satellite AOD with deduplicated CPCB/OpenAQ station readings and ERA5 weather to estimate '
-                'ground-level PM₂.₅ on a 32×32 (1,024-cell, ~1.4 km spacing) prediction grid covering urban Delhi (~1,965 km²). '
+                'ground-level PM₂.₅ on a 45×45 (2,025-cell, 1×1 km) prediction grid covering urban Delhi (2,025 km²). '
                 'It forecasts +1h to +72h, flags residual anomalies, and links air quality to NCT Delhi carbon inventories.'
                 '</p></div>',
                 unsafe_allow_html=True

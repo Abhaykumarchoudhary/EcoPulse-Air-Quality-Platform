@@ -46,7 +46,7 @@ def render_about_page():
         '<div class="pipeline-step-icon">🗺️</div>'
         '<div class="pipeline-step-title">Map</div>'
         '<div class="pipeline-step-subtitle" style="font-size:11.5px; line-height:1.4;">'
-        'Render 32×32 (1,024-cell, ~1.4 km) urban Delhi prediction grid + CAMS +72h'
+        'Render 45×45 (2,025-cell, 1×1 km) urban Delhi prediction grid + CAMS +72h'
         '</div></div>'
         '</div></div>'
     )
@@ -100,7 +100,7 @@ def render_about_page():
             '<div class="content-box-card" style="height: 100%; margin-bottom: 16px;">'
             '<div class="card-title-text" style="margin-bottom: 14px;">Limitations</div>'
             '<ul style="font-size: 13px; color: #475569; line-height: 1.85; padding-left: 20px; margin: 0;">'
-            '<li>32×32 grid covers ~1,965 km² urban Delhi (~1.4 km spacing), not full NCR</li>'
+            '<li>45×45 grid (1×1 km cells) covers the 2,025 km² urban Delhi core, not full 55,000 km² NCR</li>'
             '<li>Historical CAMS AOD is coarse (~40 km reanalysis) vs true 1 km MODIS MAIAC rasters</li>'
             '<li>2026 holdout ends Dec 3, 2026; +36h..+72h map steps blend CAMS+ERA5 NWP forecasts</li>'
             '<li>Climate TRACE emissions are monthly NCT Delhi totals; Simulator is sensitivity-only</li>'

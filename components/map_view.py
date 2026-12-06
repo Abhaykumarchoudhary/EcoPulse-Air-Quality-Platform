@@ -594,7 +594,7 @@ def render_leaflet_fused_map(
             <!-- Bottom Left Legend -->
             <div class="map-legend-box">
                 <div class="legend-title">
-                    <span>PM<sub>2.5</sub> (µg/m³) · Urban Delhi Grid (32×32)</span>
+                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
                 </div>
                 <div class="legend-swatches">
                     <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
@@ -647,7 +647,8 @@ def render_leaflet_fused_map(
                 center: center,
                 zoom: initZoom,
                 zoomControl: true,
-                attributionControl: false
+                attributionControl: false,
+                preferCanvas: true
             }});
             document.getElementById('zoom-label').innerText = 'Delhi · Zoom ' + initZoom;
 
@@ -981,7 +982,7 @@ def render_leaflet_fused_map(
                 }});
 
                 // Update top-left HUD summary for selected time cursor
-                hudTitle.innerText = f.is_forecast ? ('Urban Delhi Grid (' + f.short_label + ' Forecast)') : 'Urban Delhi Grid (1,024 cells)';
+                hudTitle.innerText = f.is_forecast ? ('Urban Delhi 1×1 km (' + f.short_label + ' Forecast)') : 'Urban Delhi 1×1 km (2,025 cells)';
                 hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{f.mean_pm25}} µg/m³ (${{mCat.name}})</span>`;
                 hudAod.innerText = f.aod + ' (CAMS/AOD)';
                 hudSigma.innerText = '± ' + f.uncertainty_sigma + ' µg/m³';
