@@ -113,7 +113,7 @@ def render_leaflet_fused_map(
                     <div></div>
                     <div class="legend-lbl">Gap-fill</div>
                 </div>
-                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Teal dashed = boundary cell" if mask_delhi else "Dashed outline = Gap-filled (Cloud/Haze) · Hover cell for telemetry"}</div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Teal dashed = boundary cell" if mask_delhi else "Light dashed outline = Gap-filled (Cloud/Haze) · Hover cell for telemetry"}</div>
     """
     legend_on_map_html = "" if is_overview else f'<div class="map-legend-box">{legend_inner_html}</div>'
     legend_below_map_html = f'<div class="map-legend-below">{legend_inner_html}</div>' if is_overview else ""
@@ -843,8 +843,8 @@ def render_leaflet_fused_map(
                     var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
                     var isGapCell = Boolean(cell.is_gap_filled);
                     var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "rgba(30, 41, 59, 0.42)" : "rgba(255, 255, 255, 0.24)"));
-                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.55 : 0.25));
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "rgba(255, 255, 255, 0.50)" : "rgba(255, 255, 255, 0.16)"));
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.5 : 0.2));
                     var dashPattern = (isBoundaryCell || isGapCell) ? '3,2' : null;
 
                     if (layerMode === "aod") {{

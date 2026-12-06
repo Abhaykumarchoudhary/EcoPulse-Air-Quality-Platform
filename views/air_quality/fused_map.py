@@ -114,7 +114,7 @@ def render_fused_map_view():
     if "layer_option" not in st.session_state:
         st.session_state["layer_option"] = "Fused 1 km Grid (Crisp)"
     if "map_opacity" not in st.session_state:
-        st.session_state["map_opacity"] = 82
+        st.session_state["map_opacity"] = 88
     if "basemap_theme" not in st.session_state:
         st.session_state["basemap_theme"] = "OpenStreetMap (Real Streets)"
     if "show_stations" not in st.session_state:
