@@ -17,6 +17,74 @@ XGB_FUSION_MODEL_PATH = os.path.join("models", "xgb_pm25_fusion.joblib")
 RF_FUSION_MODEL_PATH = os.path.join("models", "rf_pm25_fusion.joblib")
 GAPFILL_MODEL_PATH = os.path.join("models", "rf_pm25_gapfill.joblib")
 METRICS_SUMMARY_PATH = os.path.join("models", "metrics_summary.json")
+DELHI_BOUNDARY_PATH = os.path.join("data", "delhi_boundary.geojson")
+
+
+@st.cache_resource(show_spinner=False)
+def load_delhi_boundary_geojson() -> Optional[Dict[str, Any]]:
+    """Loads the official NCT of Delhi GeoJSON boundary polygon if present."""
+    if os.path.exists(DELHI_BOUNDARY_PATH):
+        try:
+            with open(DELHI_BOUNDARY_PATH, "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return None
+
+
+def _extract_polygon_rings(geojson_obj: Optional[Dict[str, Any]]) -> List[List[List[float]]]:
+    """Extracts outer coordinate rings ([lon, lat]) from Polygon or MultiPolygon GeoJSON."""
+    if not geojson_obj:
+        return []
+    rings: List[List[List[float]]] = []
+    for feat in geojson_obj.get("features", []):
+        geom = feat.get("geometry", {})
+        gtype = geom.get("type")
+        coords = geom.get("coordinates", [])
+        if gtype == "Polygon" and coords:
+            rings.append(coords[0])
+        elif gtype == "MultiPolygon":
+            for poly in coords:
+                if poly:
+                    rings.append(poly[0])
+    return rings
+
+
+def _point_in_ring(lon: float, lat: float, ring: List[List[float]]) -> bool:
+    """Ray-casting point-in-polygon check for (lon, lat) inside a closed GeoJSON ring."""
+    inside = False
+    n = len(ring)
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _classify_delhi_cell(
+    lat_min: float, lat_max: float, lon_min: float, lon_max: float, rings: List[List[List[float]]]
+) -> str:
+    """Classifies a grid cell relative to NCT Delhi polygon: 'interior', 'boundary', or 'outside'."""
+    if not rings:
+        return "interior"
+    c_lat = (lat_min + lat_max) / 2.0
+    c_lon = (lon_min + lon_max) / 2.0
+    pts = [
+        (c_lon, c_lat),
+        (lon_min, lat_min),
+        (lon_max, lat_min),
+        (lon_min, lat_max),
+        (lon_max, lat_max),
+    ]
+    hits = sum(1 for px, py in pts if any(_point_in_ring(px, py, r) for r in rings))
+    if hits == 5:
+        return "interior"
+    if hits >= 1:
+        return "boundary"
+    return "outside"
 
 @st.cache_resource(show_spinner=False)
 def _get_models():
@@ -167,11 +235,13 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
         preds_fusion = [m["base_pm"] for m in cell_meta]
         preds_gap = preds_fusion
 
+    rings = _extract_polygon_rings(load_delhi_boundary_geojson())
     grid = []
     for i, m in enumerate(cell_meta):
         # Use gapfill model if cloudy, else primary fusion model
         pm25 = round(float(preds_gap[i] if m["is_gap_filled"] else preds_fusion[i]), 1)
         cat = get_pm25_category(pm25)
+        mask_status = _classify_delhi_cell(m["lat_min"], m["lat_max"], m["lon_min"], m["lon_max"], rings)
         
         grid.append({
             "cell_id": m["cell_id"],
@@ -187,6 +257,8 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
             "aod": m["aod"],
             "sigma": m["sigma"],
             "is_gap_filled": m["is_gap_filled"],
+            "in_delhi": bool(mask_status != "outside"),
+            "delhi_mask_status": mask_status,
             "heat_index": round(24.5 + np.random.uniform(0, 4.0), 1),
             "nearest_station": m["nearest_station"],
             "category": cat["name"],

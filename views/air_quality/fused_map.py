@@ -104,30 +104,10 @@ def render_fused_map_view():
         stations, filter_area=filter_area, focus_station=st.session_state.get("selected_station")
     )
     
-    # Build real CSV export data from 2,025 active 1x1 km grid cells
-    import pandas as pd
-    export_rows = []
-    for c in active_grid:
-        export_rows.append({
-            "cell_id": c.get("cell_id"),
-            "latitude": c.get("center_lat"),
-            "longitude": c.get("center_lon"),
-            "pm25_ug_m3": c.get("pm25"),
-            "satellite_aod": c.get("aod"),
-            "uncertainty_sigma_ug_m3": c.get("sigma"),
-            "category": c.get("category"),
-            "is_gap_filled": c.get("is_gap_filled", False),
-            "nearest_monitoring_station": c.get("nearest_station"),
-            "lat_min": c.get("lat_min"),
-            "lat_max": c.get("lat_max"),
-            "lon_min": c.get("lon_min"),
-            "lon_max": c.get("lon_max")
-        })
-    export_df = pd.DataFrame(export_rows)
-    export_csv_bytes = export_df.to_csv(index=False).encode('utf-8')
+    # Build real CSV export data from active 1x1 km grid cells (optionally masked to NCT Delhi)
+    if "mask_delhi" not in st.session_state:
+        st.session_state["mask_delhi"] = False
 
-    col_map, col_controls = st.columns([72, 28])
-    
     # Session state initialization for map view
     if "selected_station" not in st.session_state:
         st.session_state["selected_station"] = "Anand Vihar"
@@ -149,6 +129,8 @@ def render_fused_map_view():
         st.session_state["timeline_date_idx"] = len(AVAILABLE_DATES) - 1
     if "timeline_playing" not in st.session_state:
         st.session_state["timeline_playing"] = False
+
+    col_map, col_controls = st.columns([72, 28])
 
     # Right Controls Panel (Wireframe 2a Right Side)
     with col_controls:
@@ -185,10 +167,41 @@ def render_fused_map_view():
         if fires and fires[0].get("source", "").endswith("(Reference)"):
             fire_label = f"🔥 Reference Fires ({len(fires)} Offline Fallback)"
         c_fires = st.checkbox(fire_label, value=st.session_state["show_fires"], key="chk_fires")
+        c_mask = st.checkbox(
+            "🗺️ Mask with Delhi Boundary",
+            value=st.session_state["mask_delhi"],
+            key="chk_mask_delhi",
+            help="Clip grid cells to the official NCT Delhi polygon, highlight boundary-intersecting cells, and filter CSV export to Delhi."
+        )
         st.session_state["show_stations"] = c_st
         st.session_state["show_anomalies"] = c_an
         st.session_state["show_wind"] = c_wind
         st.session_state["show_fires"] = c_fires
+        st.session_state["mask_delhi"] = c_mask
+
+        import pandas as pd
+        export_source = [c for c in active_grid if c.get("in_delhi", True)] if c_mask else active_grid
+        export_rows = [
+            {
+                "cell_id": c.get("cell_id"),
+                "latitude": c.get("center_lat"),
+                "longitude": c.get("center_lon"),
+                "pm25_ug_m3": c.get("pm25"),
+                "satellite_aod": c.get("aod"),
+                "uncertainty_sigma_ug_m3": c.get("sigma"),
+                "category": c.get("category"),
+                "is_gap_filled": c.get("is_gap_filled", False),
+                "in_nct_delhi": c.get("in_delhi", True),
+                "delhi_mask_status": c.get("delhi_mask_status", "interior"),
+                "nearest_monitoring_station": c.get("nearest_station"),
+                "lat_min": c.get("lat_min"),
+                "lat_max": c.get("lat_max"),
+                "lon_min": c.get("lon_min"),
+                "lon_max": c.get("lon_max"),
+            }
+            for c in export_source
+        ]
+        export_csv_bytes = pd.DataFrame(export_rows).to_csv(index=False).encode("utf-8")
         
         # Opacity Slider
         st.markdown("<div style='font-size:11px; font-weight:700; color:#64748b; text-transform:uppercase; margin-top:12px;'>SURFACE OPACITY</div>", unsafe_allow_html=True)
@@ -274,11 +287,12 @@ def render_fused_map_view():
         # Data Export Card in Sidebar
         cur_date_str = AVAILABLE_DATES[st.session_state["timeline_date_idx"]]
         cur_date_slug = cur_date_str.lower().replace(" ", "_").replace("(", "").replace(")", "")
-        st.markdown("""
+        grid_scope_lbl = f"{len(export_source):,} NCT Delhi" if st.session_state["mask_delhi"] else f"{len(export_source):,}"
+        st.markdown(f"""
         <div class="content-box-card" style="padding: 16px; margin-top: 14px; margin-bottom: 8px;">
             <div style="font-size: 15px; font-weight: 700; color: #0f172a; margin-bottom: 6px;">Export Surface Data</div>
             <p style="font-size: 11.5px; color: #64748b; line-height: 1.45; margin-bottom: 10px;">
-                Export all 2,025 grid cells (1×1 km) with machine learning PM₂.₅ estimates, AOD, and uncertainty (±σ).
+                Export {grid_scope_lbl} grid cells (1×1 km) with ML PM₂.₅ estimates, AOD, and uncertainty (±σ).
             </p>
         </div>
         """, unsafe_allow_html=True)
@@ -332,7 +346,8 @@ def render_fused_map_view():
             show_fires=st.session_state["show_fires"],
             prediction_frames=prediction_frames,
             initial_center=init_center,
-            initial_zoom=init_zoom
+            initial_zoom=init_zoom,
+            mask_delhi=st.session_state["mask_delhi"]
         )
 
     # Bottom Bar: CSV Export Action

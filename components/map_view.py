@@ -9,6 +9,7 @@ from typing import List, Dict, Any, Optional
 import streamlit.components.v1 as components
 from config import DELHI_CENTER, AQI_CATEGORIES, NCR_BOUNDS
 from data.stations import STATIONS
+from data.grid import load_delhi_boundary_geojson
 
 def _safe_json_dumps(obj: Any) -> str:
     def _default(o):
@@ -36,7 +37,8 @@ def render_leaflet_fused_map(
     show_fires: bool = False,
     prediction_frames: Optional[List[Dict[str, Any]]] = None,
     initial_center: Optional[List[float]] = None,
-    initial_zoom: int = 10
+    initial_zoom: int = 10,
+    mask_delhi: bool = False
 ):
     """
     Renders ultra-high quality Leaflet map with Retina basemaps, dual discrete/smooth modes,
@@ -54,6 +56,8 @@ def render_leaflet_fused_map(
     frames_json = _safe_json_dumps(prediction_frames or [])
     has_frames_js = "true" if (prediction_frames and len(prediction_frames) > 1) else "false"
     show_fires_js = "true" if show_fires else "false"
+    mask_delhi_js = "true" if mask_delhi else "false"
+    boundary_json = _safe_json_dumps(load_delhi_boundary_geojson()) if mask_delhi else "null"
     
     # Normalize basemap theme key
     theme_key = (basemap_theme or "positron").lower()
@@ -608,7 +612,7 @@ def render_leaflet_fused_map(
                 <div class="legend-scale-labels">
                     <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
                 </div>
-                <div class="legend-subnote">Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry</div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
             </div>
 
             <div class="zoom-level-label" id="zoom-label">Delhi · Zoom 10</div>
@@ -744,11 +748,30 @@ def render_leaflet_fused_map(
                 hudCoords.innerText = lat.toFixed(3) + '°N, ' + lon.toFixed(3) + '°E';
             }};
 
+            // 0. Optional NCT Delhi Official Boundary Polygon Overlay
+            var maskDelhi = {mask_delhi_js};
+            var delhiBoundaryGeo = {boundary_json};
+            if (maskDelhi && delhiBoundaryGeo) {{
+                L.geoJSON(delhiBoundaryGeo, {{
+                    style: {{
+                        color: '#0f172a',
+                        weight: 2.5,
+                        opacity: 0.92,
+                        fill: false,
+                        dashArray: '6,4'
+                    }},
+                    interactive: false
+                }}).addTo(map);
+            }}
+
             // 1. Smooth Heatmap Mode via Leaflet-Heat
             var heatLayerObj = null;
             if (layerMode === "smooth") {{
-                var heatPoints = gridData.map(function(cell) {{
-                    return [cell.center_lat, cell.center_lon, Math.min(1.0, cell.cur_pm25 / 235.0)];
+                var heatPoints = [];
+                gridData.forEach(function(cell) {{
+                    if (!maskDelhi || cell.in_delhi !== false) {{
+                        heatPoints.push([cell.center_lat, cell.center_lon, Math.min(1.0, cell.cur_pm25 / 235.0)]);
+                    }}
                 }});
                 heatLayerObj = L.heatLayer(heatPoints, {{
                     radius: 36,
@@ -770,11 +793,16 @@ def render_leaflet_fused_map(
             var gridRects = [];
             if (layerMode !== "original") {{
                 gridData.forEach(function(cell) {{
+                    if (maskDelhi && cell.in_delhi === false) {{
+                        gridRects.push(null);
+                        return;
+                    }}
                     var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
                     var fillColor = cell.cur_color;
+                    var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
                     var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : "#ffffff";
-                    var strokeWidth = (layerMode === "smooth") ? 0 : 0.35;
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : "#ffffff");
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : 0.35);
 
                     if (layerMode === "aod") {{
                         var aodVal = cell.cur_aod;
@@ -791,6 +819,7 @@ def render_leaflet_fused_map(
                     var rect = L.rectangle(bounds, {{
                         color: strokeColor,
                         weight: strokeWidth,
+                        dashArray: isBoundaryCell ? '3,3' : null,
                         fillColor: fillColor,
                         fillOpacity: fillOpacity
                     }}).addTo(map);
@@ -826,7 +855,8 @@ def render_leaflet_fused_map(
 
                     rect.bindPopup(function() {{
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
-                        var hTxt = (fObj && fObj.is_forecast) ? ('Predicted ' + fObj.full_label) : 'Live 1 km Cell';
+                        var hTxt = (fObj && fObj.is_forecast) ? ('Predicted ' + fObj.full_label) : 'Live 1×1 km Cell';
+                        var bLine = (maskDelhi && cell.delhi_mask_status === 'boundary') ? '<span>🗺️ Coverage: <strong>Partial NCT Delhi Boundary</strong></span>' : (maskDelhi ? '<span>🗺️ Coverage: <strong>Interior NCT Delhi</strong></span>' : '');
                         return `
                             <div class="custom-cell-popup">
                                 <div class="popup-station-name">${{cell.nearest_station}} (${{hTxt}})</div>
@@ -836,6 +866,7 @@ def render_leaflet_fused_map(
                                     <span>🛰️ MODIS MAIAC AOD: <strong>${{cell.cur_aod}}</strong></span>
                                     <span>🎯 Uncertainty: <strong>± ${{cell.cur_sigma}} µg/m³</strong></span>
                                     <span>📡 Data: <strong>${{(fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled Model' : 'Satellite AOD Fused')}}</strong></span>
+                                    ${{bLine}}
                                 </div>
                             </div>
                         `;
@@ -970,10 +1001,21 @@ def render_leaflet_fused_map(
                 timeEl.innerText = f.full_label;
                 metEl.innerText = 'Wind ' + f.wind_speed + ' km/h (' + f.wind_direction + '°) · BLH ' + Math.round(f.blh) + ' m · ' + f.source;
 
-                var mCat = getAqiCat(f.mean_pm25);
+                var displayMean = f.mean_pm25;
+                if (maskDelhi && gridData.length > 0 && f.cell_pm) {{
+                    var dSum = 0.0, dCnt = 0;
+                    for (var mi = 0; mi < gridData.length; mi++) {{
+                        if (gridData[mi].in_delhi !== false && f.cell_pm[mi] !== undefined) {{
+                            dSum += f.cell_pm[mi];
+                            dCnt++;
+                        }}
+                    }}
+                    if (dCnt > 0) displayMean = Math.round((dSum / dCnt) * 10) / 10;
+                }}
+                var mCat = getAqiCat(displayMean);
                 pmPillEl.style.background = mCat.bg;
                 pmPillEl.style.color = mCat.text;
-                pmPillEl.innerText = 'Mean ' + f.mean_pm25 + ' µg/m³ · ' + mCat.name;
+                pmPillEl.innerText = (maskDelhi ? 'NCT Delhi Mean ' : 'Mean ') + displayMean + ' µg/m³ · ' + mCat.name;
 
                 // Update tick active state
                 var tickBtns = document.querySelectorAll('.tc-tick-btn');
@@ -982,8 +1024,8 @@ def render_leaflet_fused_map(
                 }});
 
                 // Update top-left HUD summary for selected time cursor
-                hudTitle.innerText = f.is_forecast ? ('Urban Delhi 1×1 km (' + f.short_label + ' Forecast)') : 'Urban Delhi 1×1 km (2,025 cells)';
-                hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{f.mean_pm25}} µg/m³ (${{mCat.name}})</span>`;
+                hudTitle.innerText = f.is_forecast ? ((maskDelhi ? 'NCT Delhi ' : 'Urban Delhi 1×1 km ') + '(' + f.short_label + ' Forecast)') : (maskDelhi ? 'NCT Delhi 1×1 km Masked' : 'Urban Delhi 1×1 km (2,025 cells)');
+                hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{mCat.bg}}; color:${{mCat.text}};">${{displayMean}} µg/m³ (${{mCat.name}})</span>`;
                 hudAod.innerText = f.aod + ' (CAMS/AOD)';
                 hudSigma.innerText = '± ' + f.uncertainty_sigma + ' µg/m³';
                 hudSource.innerText = f.source;
@@ -1005,7 +1047,7 @@ def render_leaflet_fused_map(
                     cell.cur_bg = cat.bg;
                     cell.cur_text = cat.text;
 
-                    if (layerMode === "smooth") {{
+                    if (layerMode === "smooth" && (!maskDelhi || cell.in_delhi !== false)) {{
                         newHeat.push([cell.center_lat, cell.center_lon, Math.min(1.0, pm / 235.0)]);
                     }}
                     if (gridRects[i]) {{
