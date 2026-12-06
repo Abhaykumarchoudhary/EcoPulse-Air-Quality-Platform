@@ -615,6 +615,8 @@ def render_leaflet_fused_map(
                 <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
             </div>
 
+            <canvas id="wind-stream-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:450; pointer-events:none; display:none;"></canvas>
+            <div id="wind-dir-pill" style="position:absolute; bottom:48px; right:18px; z-index:1000; background:rgba(15,23,42,0.88); color:#e0f2fe; border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:4px 10px; font-size:11px; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.2); display:none;">💨 --</div>
             <div class="zoom-level-label" id="zoom-label">Delhi · Zoom 10</div>
         </div>
 
@@ -876,10 +878,40 @@ def render_leaflet_fused_map(
                 }});
             }}
 
-            // 3. Live & Predicted Wind Streamlines & Vectors
+            // 3. Live & Predicted Wind Streamlines & Animated Vectors
+            var windEnabled = (layerMode === "wind" || { "true" if show_wind else "false" });
             var windMarkers = [];
-            if (layerMode === "wind" || { "true" if show_wind else "false" }) {{
-                var windDir = windInfo.wind_direction || 290;
+            var activeWindDir = Number(windInfo.wind_direction || 290);
+            var activeWindSpeed = Number(windInfo.wind_speed || 5.4);
+
+            function degToCompass(deg) {{
+                var dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
+                return dirs[Math.round((((deg % 360) + 360) % 360) / 22.5) % 16];
+            }}
+
+            function updateWindOverlayState(wDir, wSpd) {{
+                activeWindDir = Number(wDir || 290);
+                activeWindSpeed = Math.max(1.0, Number(wSpd || 5.4));
+                var downwindDeg = (activeWindDir + 180) % 360;
+
+                var pill = document.getElementById('wind-dir-pill');
+                if (pill) {{
+                    if (windEnabled) {{
+                        pill.style.display = 'block';
+                        pill.innerText = '💨 Flow: ' + degToCompass(activeWindDir) + ' → ' + degToCompass(downwindDeg) + ' (' + Math.round(activeWindDir) + '°) · ' + activeWindSpeed.toFixed(1) + ' km/h';
+                    }} else {{
+                        pill.style.display = 'none';
+                    }}
+                }}
+
+                var svgs = document.querySelectorAll('.wind-svg-rot');
+                svgs.forEach(function(svg) {{
+                    svg.style.transform = 'rotate(' + downwindDeg + 'deg)';
+                }});
+            }}
+
+            if (windEnabled) {{
+                var initDownwindDeg = (activeWindDir + 180) % 360;
                 var latSpan = ncrBounds.lat_max - ncrBounds.lat_min;
                 var lonSpan = ncrBounds.lon_max - ncrBounds.lon_min;
                 for (var r_idx = 1; r_idx <= 5; r_idx++) {{
@@ -887,8 +919,8 @@ def render_leaflet_fused_map(
                         var wLat = ncrBounds.lat_min + (r_idx / 6) * latSpan;
                         var wLon = ncrBounds.lon_min + (c_idx / 6) * lonSpan;
                         var arrowSvg = `
-                            <svg class="wind-svg-rot" width="24" height="24" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{windDir + 90}}deg); transition: transform 0.3s ease;">
-                                <path d="M12 2L19 21L12 17L5 21L12 2Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.2" opacity="0.85"/>
+                            <svg class="wind-svg-rot" width="24" height="24" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{initDownwindDeg}}deg); transition: transform 0.3s ease;">
+                                <path d="M12 2L19 21L12 17L5 21L12 2Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.2" opacity="0.88"/>
                             </svg>
                         `;
                         var windIcon = L.divIcon({{
@@ -901,6 +933,89 @@ def render_leaflet_fused_map(
                         windMarkers.push(wm);
                     }}
                 }}
+
+                // Smooth 60 FPS Canvas Wind Streamlines inside #map-container
+                var windCanvas = document.getElementById('wind-stream-canvas');
+                var mapBox = document.getElementById('map-container');
+                if (windCanvas && mapBox) {{
+                    windCanvas.style.display = 'block';
+                    var ctx = windCanvas.getContext('2d');
+                    function resizeWindCanvas() {{
+                        windCanvas.width = mapBox.clientWidth || 800;
+                        windCanvas.height = mapBox.clientHeight || 560;
+                    }}
+                    resizeWindCanvas();
+                    window.addEventListener('resize', resizeWindCanvas);
+
+                    var numParticles = 140;
+                    var particles = [];
+                    for (var pIdx = 0; pIdx < numParticles; pIdx++) {{
+                        particles.push({{
+                            x: Math.random() * windCanvas.width,
+                            y: Math.random() * windCanvas.height,
+                            age: Math.floor(Math.random() * 65),
+                            maxAge: 45 + Math.floor(Math.random() * 45),
+                            speedScale: 0.75 + Math.random() * 0.55
+                        }});
+                    }}
+
+                    function stepWindStreamlines() {{
+                        var W = windCanvas.width;
+                        var H = windCanvas.height;
+                        if (W > 0 && H > 0) {{
+                            // Fade previous trails smoothly without darkening the underlying map tiles
+                            ctx.globalCompositeOperation = 'destination-out';
+                            ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+                            ctx.fillRect(0, 0, W, H);
+                            ctx.globalCompositeOperation = 'source-over';
+
+                            // Downwind screen vector: +x East, -y North (so cos is -vy)
+                            var downwindRad = ((activeWindDir + 180) % 360) * Math.PI / 180.0;
+                            var baseVx = Math.sin(downwindRad);
+                            var baseVy = -Math.cos(downwindRad);
+                            var pxPerFrame = Math.min(4.2, Math.max(1.1, activeWindSpeed * 0.24));
+
+                            ctx.lineWidth = 1.9;
+                            ctx.lineCap = 'round';
+
+                            for (var k = 0; k < particles.length; k++) {{
+                                var pt = particles[k];
+                                var oldX = pt.x;
+                                var oldY = pt.y;
+                                // Slight harmonic streamline curvature across Delhi topography
+                                var swirl = 0.08 * Math.sin(pt.x * 0.014 + pt.y * 0.011);
+                                var vx = (baseVx - baseVy * swirl) * pxPerFrame * pt.speedScale;
+                                var vy = (baseVy + baseVx * swirl) * pxPerFrame * pt.speedScale;
+
+                                pt.x += vx;
+                                pt.y += vy;
+                                pt.age += 1;
+
+                                var alpha = Math.sin((pt.age / pt.maxAge) * Math.PI) * 0.85;
+                                ctx.strokeStyle = 'rgba(56, 189, 248, ' + alpha.toFixed(3) + ')';
+                                ctx.beginPath();
+                                ctx.moveTo(oldX, oldY);
+                                ctx.lineTo(pt.x, pt.y);
+                                ctx.stroke();
+
+                                if (pt.age >= pt.maxAge || pt.x < -10 || pt.x > W + 10 || pt.y < -10 || pt.y > H + 10) {{
+                                    pt.x = Math.random() * W;
+                                    pt.y = Math.random() * H;
+                                    pt.age = 0;
+                                    pt.maxAge = 45 + Math.floor(Math.random() * 45);
+                                }}
+                            }}
+                        }}
+                        requestAnimationFrame(stepWindStreamlines);
+                    }}
+
+                    // Clear trails gracefully when panning/zooming
+                    map.on('movestart zoomstart', function() {{
+                        ctx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+                    }});
+                    requestAnimationFrame(stepWindStreamlines);
+                }}
+                updateWindOverlayState(activeWindDir, activeWindSpeed);
             }}
 
             // 4. Live API Station Markers (Persistent across Live & Future Cursor States)
@@ -1066,11 +1181,8 @@ def render_leaflet_fused_map(
                     heatLayerObj.setLatLngs(newHeat);
                 }}
 
-                // Rotate wind arrows to forecast wind direction
-                var svgs = document.querySelectorAll('.wind-svg-rot');
-                svgs.forEach(function(svg) {{
-                    svg.style.transform = 'rotate(' + (f.wind_direction + 90) + 'deg)';
-                }});
+                // Update animated wind streamlines & directional arrows to forecast wind
+                updateWindOverlayState(f.wind_direction, f.wind_speed);
 
                 // Update Live API Station badges with predicted value (while keeping Live Now in tooltip)
                 stationMarkers.forEach(function(sm) {{
