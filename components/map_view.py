@@ -1143,7 +1143,7 @@ def render_leaflet_fused_map(
                     var isWorst = st.is_worst;
                     var isTarget = (selectedStation && selectedStation !== "None" && selectedStation !== "All stations" &&
                         (st.name.toLowerCase() === selectedStation.toLowerCase() || st.name.toLowerCase().indexOf(selectedStation.toLowerCase()) !== -1));
-                    var markerColor = st.cur_pm25 >= 121 ? "#ef4444" : st.cur_pm25 >= 91 ? "#f97316" : st.cur_pm25 >= 61 ? "#eab308" : "#22c55e";
+                    var markerColor = getAqiCat(st.cur_pm25).color;
                     var ringStyle = isTarget ? "box-shadow: 0 0 0 4px #38bdf8, 0 4px 12px rgba(0,0,0,0.45); transform: scale(1.15);" : "";
 
                     var badgeHtml = `

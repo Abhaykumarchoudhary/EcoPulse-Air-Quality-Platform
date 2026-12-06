@@ -133,7 +133,7 @@ def render_overview_page():
                 active_layer="fused",
                 show_stations=True,
                 show_anomalies=True,
-                opacity=0.76,
+                opacity=0.82,
                 basemap_theme="streets",
                 selected_station_name=ov_selected,
                 height=350,

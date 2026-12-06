@@ -646,11 +646,12 @@ def generate_live_grid(
         s_pms = np.array([float(s["pm25"]) for s in stations], dtype=float)[None, :]
 
         d2 = (c_lats - s_lats) ** 2 + (c_lons - s_lons) ** 2
-        w = 1.0 / np.power(d2 + 0.00025, 1.5)
+        # Sharp local inverse-distance weighting (~400m softening) so each station preserves its neighborhood plume
+        w = 1.0 / np.power(d2 + 1.5e-5, 2.0)
         st_idw = np.sum(w * s_pms, axis=1) / np.sum(w, axis=1)
         min_d2 = np.min(d2, axis=1)
-        # Strong fidelity (~88%) near monitoring stations, decaying smoothly into ML background (~25%)
-        alpha = np.clip(0.25 + 0.65 * np.exp(-min_d2 / 0.0020), 0.25, 0.90)
+        # Near-exact fidelity (~98%) inside station's 1x1 km cell, relaxing smoothly into ML drift beyond ~3 km
+        alpha = np.clip(0.25 + 0.73 * np.exp(-min_d2 / 0.0009), 0.25, 0.98)
         final_pms = alpha * st_idw + (1.0 - alpha) * ml_scaled
     else:
         final_pms = ml_scaled
