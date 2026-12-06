@@ -89,6 +89,27 @@ def render_leaflet_fused_map(
     else:
         layer_mode = "fused"
 
+    legend_inner_html = f"""
+                <div class="legend-title">
+                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
+                </div>
+                <div class="legend-swatches">
+                    <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
+                    <div class="legend-swatch" style="background:#84cc16;" title="31-60 Satisfactory"></div>
+                    <div class="legend-swatch" style="background:#eab308;" title="61-90 Moderate"></div>
+                    <div class="legend-swatch" style="background:#f97316;" title="91-120 Poor"></div>
+                    <div class="legend-swatch" style="background:#ef4444;" title="121-250 Very Poor"></div>
+                    <div class="legend-swatch" style="background:#7f1d1d;" title="250+ Severe"></div>
+                    <div class="legend-swatch-hatch" title="Gap-filled model"></div>
+                </div>
+                <div class="legend-scale-labels">
+                    <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
+                </div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
+    """
+    legend_on_map_html = "" if is_overview else f'<div class="map-legend-box">{legend_inner_html}</div>'
+    legend_below_map_html = f'<div class="map-legend-below">{legend_inner_html}</div>' if is_overview else ""
+
     html_code = f"""
     <!DOCTYPE html>
     <html lang="en">
@@ -231,7 +252,7 @@ def render_leaflet_fused_map(
                 color: #ffffff;
             }}
 
-            /* Map Legend Bottom Left */
+            /* Map Legend (Floating bottom-left on full map, below-map card on Overview) */
             .map-legend-box {{
                 position: absolute;
                 bottom: 18px;
@@ -245,6 +266,22 @@ def render_leaflet_fused_map(
                 box-shadow: 0 4px 16px rgba(0,0,0,0.12);
                 font-size: 11px;
                 color: #1e293b;
+            }}
+            .map-legend-below {{
+                margin-top: 10px;
+                width: 100%;
+                background: #ffffff;
+                border: 1px solid #cbd5e1;
+                border-radius: 10px;
+                padding: 10px 16px;
+                box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+                font-size: 11px;
+                color: #1e293b;
+            }}
+            .map-legend-below .legend-swatch,
+            .map-legend-below .legend-swatch-hatch {{
+                flex: 1;
+                width: auto;
             }}
             .legend-title {{
                 font-weight: 700;
@@ -597,30 +634,15 @@ def render_leaflet_fused_map(
                 <button class="nav-chip reset-chip" onclick="flyToLoc(28.6139, 77.2090, 10, 'Delhi-NCR')">🔄 NCR Full</button>
             </div>
 
-            <!-- Bottom Left Legend -->
-            <div class="map-legend-box">
-                <div class="legend-title">
-                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
-                </div>
-                <div class="legend-swatches">
-                    <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
-                    <div class="legend-swatch" style="background:#84cc16;" title="31-60 Satisfactory"></div>
-                    <div class="legend-swatch" style="background:#eab308;" title="61-90 Moderate"></div>
-                    <div class="legend-swatch" style="background:#f97316;" title="91-120 Poor"></div>
-                    <div class="legend-swatch" style="background:#ef4444;" title="121-250 Very Poor"></div>
-                    <div class="legend-swatch" style="background:#7f1d1d;" title="250+ Severe"></div>
-                    <div class="legend-swatch-hatch" title="Gap-filled model"></div>
-                </div>
-                <div class="legend-scale-labels">
-                    <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
-                </div>
-                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
-            </div>
+            <!-- Bottom Left Legend (only on full/simulator maps; rendered below map on Overview) -->
+            {legend_on_map_html}
 
             <canvas id="wind-stream-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:450; pointer-events:none; display:none;"></canvas>
             <div id="wind-dir-pill" style="position:absolute; bottom:48px; right:18px; z-index:1000; background:rgba(15,23,42,0.88); color:#e0f2fe; border:1px solid rgba(56,189,248,0.45); border-radius:8px; padding:4px 10px; font-size:11px; font-weight:600; box-shadow:0 4px 12px rgba(0,0,0,0.2); display:none;">💨 --</div>
             <div class="zoom-level-label" id="zoom-label">Delhi · Zoom 10</div>
         </div>
+
+        {legend_below_map_html}
 
         <!-- Interactive Time Prediction Cursor Below Map (Live Now -> +72h Forecast) -->
         <div class="map-time-cursor" id="map-time-cursor" style="display: {"block" if (prediction_frames and len(prediction_frames) > 1) else "none"};">
@@ -1317,7 +1339,12 @@ def render_leaflet_fused_map(
     </body>
     </html>
     """
-    total_height = height + (116 if (prediction_frames and len(prediction_frames) > 1) else 16)
+    extra_h = 16
+    if is_overview:
+        extra_h += 102
+    if prediction_frames and len(prediction_frames) > 1:
+        extra_h += 104
+    total_height = height + extra_h
     components.html(html_code, height=total_height)
 
 def render_combined_hotspot_map(
@@ -1339,7 +1366,7 @@ def render_combined_hotspot_map(
         filtered_hotspots = hotspots
         
     hotspots_json = _safe_json_dumps(filtered_hotspots)
-    
+
     html_code = f"""
     <!DOCTYPE html>
     <html lang="en">
