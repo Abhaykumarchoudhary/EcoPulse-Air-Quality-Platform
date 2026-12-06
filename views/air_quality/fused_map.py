@@ -69,7 +69,7 @@ def render_fused_map_view():
     aq = bundle["aq"]
     weather = bundle["weather"]
     stations = bundle["stations"]
-    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
+    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather, stations=stations)
     prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
 
     filter_area = st.session_state.get("filter_area", "All Delhi-NCR")
@@ -114,7 +114,7 @@ def render_fused_map_view():
     if "layer_option" not in st.session_state:
         st.session_state["layer_option"] = "Fused 1 km Grid (Crisp)"
     if "map_opacity" not in st.session_state:
-        st.session_state["map_opacity"] = 65
+        st.session_state["map_opacity"] = 76
     if "basemap_theme" not in st.session_state:
         st.session_state["basemap_theme"] = "OpenStreetMap (Real Streets)"
     if "show_stations" not in st.session_state:

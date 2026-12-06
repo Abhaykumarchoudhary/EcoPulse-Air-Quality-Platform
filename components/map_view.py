@@ -843,8 +843,8 @@ def render_leaflet_fused_map(
                     var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
                     var isGapCell = Boolean(cell.is_gap_filled);
                     var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "#1e293b" : "#ffffff"));
-                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.75 : 0.35));
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "rgba(30, 41, 59, 0.42)" : "rgba(255, 255, 255, 0.24)"));
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.55 : 0.25));
                     var dashPattern = (isBoundaryCell || isGapCell) ? '3,2' : null;
 
                     if (layerMode === "aod") {{

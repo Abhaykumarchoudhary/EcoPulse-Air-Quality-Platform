@@ -33,7 +33,7 @@ def render_overview_page():
         stations = bundle["stations"]
         fires = bundle["fires"]
         traffic = bundle["traffic"]
-        active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
+        active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather, stations=stations)
         
         now = datetime.datetime.now()
         date_display = now.strftime("%d %b %Y, %H:%M IST")
@@ -133,7 +133,7 @@ def render_overview_page():
                 active_layer="fused",
                 show_stations=True,
                 show_anomalies=True,
-                opacity=0.60,
+                opacity=0.76,
                 basemap_theme="streets",
                 selected_station_name=ov_selected,
                 height=350,

@@ -611,25 +611,56 @@ def fetch_live_forecast_data() -> Dict[str, Any]:
     from data.forecast_data import FORECAST_DATA_NCR
     return FORECAST_DATA_NCR
 
-def generate_live_grid(base_grid: List[Dict[str, Any]], live_pm: float, live_aod: float, live_weather: Dict[str, Any]) -> List[Dict[str, Any]]:
+def generate_live_grid(
+    base_grid: List[Dict[str, Any]],
+    live_pm: float,
+    live_aod: float,
+    live_weather: Dict[str, Any],
+    stations: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
     """
-    Adjusts the 45x45 (2,025-cell, 1x1 km) urban Delhi prediction grid according to live regional PM2.5,
-    live CAMS aerosol optical depth (AOD), and meteorological wind speed.
+    Adjusts the 45x45 (2,025-cell, 1x1 km) urban Delhi prediction grid using:
+      1. Trained ML spatial surface normalized to regional PM2.5 + wind dispersion & CAMS AOD, and
+      2. When live ground stations are provided, vectorized IDW spatial residual blending so grid
+         colors near monitoring stations faithfully mirror observed Good/Mod/Poor/Very Poor/Severe zones.
     """
-    base_mean = 112.0
-    scale_factor = max(0.4, min(2.5, live_pm / base_mean))
-    
-    wind_spd = live_weather.get("wind_speed", 5.0)
+    base_pms = np.array([float(c["pm25"]) for c in base_grid], dtype=float)
+    grid_mean = max(float(np.mean(base_pms)), 1.0)
+    if stations:
+        st_mean = float(np.mean([float(s["pm25"]) for s in stations]))
+        target_mean = 0.70 * st_mean + 0.30 * float(live_pm)
+    else:
+        target_mean = float(live_pm)
+
+    scale_factor = max(0.35, min(2.6, target_mean / grid_mean))
+    wind_spd = float(live_weather.get("wind_speed", 5.0)) if live_weather else 5.0
     wind_dispersion = max(0.75, min(1.3, 7.0 / max(wind_spd, 1.0)))
-    
+    ml_scaled = base_pms * scale_factor * (1.0 + (wind_dispersion - 1.0) * 0.15)
+
+    # Vectorized IDW station-fusion drift over all 2,025 cells (~1-2 ms)
+    if stations and len(stations) > 0:
+        c_lats = np.array([float(c["center_lat"]) for c in base_grid], dtype=float)[:, None]
+        c_lons = np.array([float(c["center_lon"]) for c in base_grid], dtype=float)[:, None]
+        s_lats = np.array([float(s["lat"]) for s in stations], dtype=float)[None, :]
+        s_lons = np.array([float(s["lon"]) for s in stations], dtype=float)[None, :]
+        s_pms = np.array([float(s["pm25"]) for s in stations], dtype=float)[None, :]
+
+        d2 = (c_lats - s_lats) ** 2 + (c_lons - s_lons) ** 2
+        w = 1.0 / np.power(d2 + 0.00025, 1.5)
+        st_idw = np.sum(w * s_pms, axis=1) / np.sum(w, axis=1)
+        min_d2 = np.min(d2, axis=1)
+        # Strong fidelity (~88%) near monitoring stations, decaying smoothly into ML background (~25%)
+        alpha = np.clip(0.25 + 0.65 * np.exp(-min_d2 / 0.0020), 0.25, 0.90)
+        final_pms = alpha * st_idw + (1.0 - alpha) * ml_scaled
+    else:
+        final_pms = ml_scaled
+
     live_grid = []
-    for cell in base_grid:
+    for i, cell in enumerate(base_grid):
         c = dict(cell)
-        # Apply scaling and wind dispersion modulation
-        new_pm = round(float(c["pm25"] * scale_factor * (1.0 + (wind_dispersion - 1.0) * 0.15)), 1)
-        new_aod = round(float(c["aod"] * (live_aod / 0.48)), 2)
-        new_aod = max(0.12, min(1.95, new_aod))
-        
+        new_pm = max(8.0, round(float(final_pms[i]), 1))
+        new_aod = max(0.12, min(2.20, round(float(c["aod"] * (live_aod / 0.48)), 2)))
+
         cat = get_pm25_category(new_pm)
         c["pm25"] = new_pm
         c["aod"] = new_aod
@@ -638,7 +669,7 @@ def generate_live_grid(base_grid: List[Dict[str, Any]], live_pm: float, live_aod
         c["bg_color"] = cat["bg"]
         c["text_color"] = cat["text"]
         live_grid.append(c)
-        
+
     return live_grid
 
 
