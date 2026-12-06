@@ -186,7 +186,7 @@ def render_model_perf_view():
                 </div>
             </div>
             <div style="font-size: 11px; color: #64748b;">
-                Disjoint 2026 splits: Calibration (n={unc_cal:,}) · Evaluation (n={unc_eval:,}) · {unc_method}
+                Non-overlapping 2026 splits: Calibration (n={unc_cal:,}) &amp; Evaluation (n={unc_eval:,}; mutually exclusive) · {unc_method}
             </div>
             {strat_rows_html}
         </div>
@@ -221,7 +221,7 @@ def render_model_perf_view():
             st.markdown(row_html, unsafe_allow_html=True)
 
         st.markdown(f"""<div style="font-size: 11px; color: #64748b; margin-top: 8px;">
-Method: {FORECAST_METHOD}</div></div>""", unsafe_allow_html=True)
+Evaluated ML models (+1h..+24h): {FORECAST_METHOD} · Extended map steps (+36h..+72h) are experimental CAMS+ERA5 NWP blends.</div></div>""", unsafe_allow_html=True)
 
     # ── Bottom Gap-Fill Alert Banner ──
     st.markdown("""

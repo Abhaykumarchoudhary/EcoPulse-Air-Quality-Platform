@@ -1,6 +1,6 @@
 # EcoPulse: A Satellite-Fused Air Quality and Carbon Intelligence Platform
 
-An end-to-end geospatial ML pipeline that fuses CAMS/satellite AOD, ground PM₂.₅, ERA5 meteorology and emissions data into a `45 × 45` (`2,025`-cell, `1 × 1 km`) urban Delhi PM₂.₅ grid (`1,404` Delhi-intersecting cells when boundary-masked), with forecasting, anomaly detection, carbon analytics and an interactive dashboard.
+An end-to-end geospatial ML pipeline that fuses hourly CAMS reanalysis-derived AOD (`~40 km`), ground PM₂.₅, ERA5 meteorology and emissions data into a `45 × 45` (`2,025`-cell, `1 × 1 km` output grid spacing) urban Delhi PM₂.₅ prediction surface (`1,404` Delhi-intersecting cells when boundary-masked), with evaluated `+1h..+24h` forecasting, experimental `+36h..+72h` NWP map playback, anomaly detection, carbon analytics and an interactive dashboard.
 
 ---
 
@@ -27,7 +27,7 @@ An end-to-end geospatial ML pipeline that fuses CAMS/satellite AOD, ground PM₂
 
 Build an end-to-end geospatial ML pipeline that fuses satellite AOD, ground PM₂.₅, meteorology and emissions data to:
 
-- estimate a **`45 × 45` (`1 × 1 km`) PM₂.₅ prediction grid** for urban Delhi (`1,234` interior + `170` weighted boundary = `1,404` NCT Delhi cells),
+- estimate a **`45 × 45` (`1 × 1 km` output grid spacing) PM₂.₅ prediction surface** for urban Delhi (`1,234` interior + `170` weighted boundary = `1,404` NCT Delhi cells; note `1 km` is the output grid spacing while input CAMS AOD is `~40 km`),
 - **forecast** it,
 - **detect anomalies**, and
 - deliver everything through **one interactive dashboard**.
@@ -109,7 +109,7 @@ Open your browser at `http://localhost:8501`.
 
 ### 4. Forecasting and Anomaly Detection
 
-- **Forecast:** 1-3 day PM₂.₅ forecast from lagged fused values plus forecast weather.
+- **Forecast:** Evaluated `+1h..+24h` RF residual-delta forecasts using lagged observed values plus meteorology; `+36h..+72h` map steps are experimental NWP-based extended forecasts (Open-Meteo CAMS + ERA5).
 - **Anomalies:** residual-based flagging, where days deviating beyond 2-3σ are flagged. Isolation Forest is an optional second method.
 
 ### 5. Carbon Module

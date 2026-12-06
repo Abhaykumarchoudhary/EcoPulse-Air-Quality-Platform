@@ -4,7 +4,7 @@
     "full_date": "2026-03-26",
     "observed": 897,
     "expected": 114,
-    "sigma": 13.3,
+    "sigma": 13.7,
     "is_severe": true,
     "flagged_stations": [
       "ITO"
@@ -16,7 +16,7 @@
     "full_date": "2026-11-17",
     "observed": 866,
     "expected": 88,
-    "sigma": 13.2,
+    "sigma": 13.6,
     "is_severe": true,
     "flagged_stations": [
       "Uttam Nagar"
@@ -28,7 +28,7 @@
     "full_date": "2026-03-25",
     "observed": 796,
     "expected": 101,
-    "sigma": 11.8,
+    "sigma": 12.2,
     "is_severe": true,
     "flagged_stations": [
       "ITO"
@@ -40,7 +40,7 @@
     "full_date": "2026-01-19",
     "observed": 789,
     "expected": 130,
-    "sigma": 11.2,
+    "sigma": 11.6,
     "is_severe": true,
     "flagged_stations": [
       "DTU"
@@ -52,7 +52,7 @@
     "full_date": "2026-05-15",
     "observed": 766,
     "expected": 116,
-    "sigma": 11.0,
+    "sigma": 11.4,
     "is_severe": true,
     "flagged_stations": [
       "NSIT Dwarka"
@@ -64,7 +64,7 @@
     "full_date": "2026-11-09",
     "observed": 884,
     "expected": 236,
-    "sigma": 11.0,
+    "sigma": 11.4,
     "is_severe": true,
     "flagged_stations": [
       "Shadipur"
@@ -76,7 +76,7 @@
     "full_date": "2026-01-18",
     "observed": 781,
     "expected": 137,
-    "sigma": 10.9,
+    "sigma": 11.3,
     "is_severe": true,
     "flagged_stations": [
       "DTU"
@@ -88,7 +88,7 @@
     "full_date": "2026-10-14",
     "observed": 747,
     "expected": 106,
-    "sigma": 10.9,
+    "sigma": 11.3,
     "is_severe": true,
     "flagged_stations": [
       "NSIT Dwarka"
@@ -100,7 +100,7 @@
     "full_date": "2026-01-17",
     "observed": 878,
     "expected": 245,
-    "sigma": 10.7,
+    "sigma": 11.1,
     "is_severe": true,
     "flagged_stations": [
       "Mundka"
@@ -112,7 +112,7 @@
     "full_date": "2026-05-30",
     "observed": 705,
     "expected": 74,
-    "sigma": 10.7,
+    "sigma": 11.1,
     "is_severe": true,
     "flagged_stations": [
       "NSIT Dwarka"

@@ -40,9 +40,9 @@
 
 <h2>1. Scientific Audit &amp; Zero-Leakage Architecture</h2>
 <ul>
-  <li><strong>Zero Target Leakage:</strong> Historical <code>aod</code> and <code>blh</code> derive exclusively from <strong>Open-Meteo CAMS Reanalysis AOD</strong> (IDW 5 Delhi anchors) and <strong>ERA5 BLH</strong> (with meteorology-only RF gap-fill for Jan–Jul 2024). Station wind speed (m/s → km/h) and pressure (mmHg → hPa) are unit-harmonized, with imputation medians restricted to training data.</li>
-  <li><strong>Grid &amp; Boundary-Cell Policy:</strong> The 45×45 grid (2,025 cells at 1.0×1.0 km) spans a 45×45 km (2,025 km²) urban Delhi extent. When masked to <code>delhi_boundary.geojson</code>, <strong>1,404 cells intersect NCT Delhi</strong> (1,234 interior with weight <code>w=1.0</code> + 170 partially intersecting boundary cells with weight <code>w=hits/5 ∈ [0.2, 0.8]</code>; 621 outside cells hidden). Both exported CSVs and masked map/cursor means apply these exact overlap weights (<code>Σ PM₂.₅·w / Σ w</code>).</li>
-  <li><strong>Evaluated vs. Experimental Forecasts:</strong> Only <code>+1h..+24h</code> use trained and evaluated RF delta models; <code>+36h..+72h</code> are explicitly labeled as <strong>Experimental Extended NWP</strong> (80% CAMS+ERA5 + 20% +24h RF anchor).</li>
+  <li><strong>Zero Target Leakage:</strong> Historical <code>aod</code> and <code>blh</code> derive exclusively from <strong>hourly CAMS reanalysis-derived AOD</strong> (IDW 5 Delhi anchors — reanalysis model data, not direct satellite/station observations) and <strong>ERA5 BLH</strong> (with meteorology-only RF gap-fill for Jan–Jul 2024). Station wind speed (m/s → km/h) and pressure (mmHg → hPa) are unit-harmonized, with imputation medians restricted to training data.</li>
+  <li><strong>Output Grid Resolution vs. Input Resolution &amp; Boundary-Cell Policy:</strong> The 45×45 grid (2,025 cells at 1.0×1.0 km <em>output prediction spacing</em>, distinct from ~40 km native CAMS AOD input resolution) spans 2,025 km². When masked to <code>delhi_boundary.geojson</code>, <strong>1,404 cells intersect NCT Delhi</strong> (1,234 interior with weight <code>w=1.0</code> + 170 partially intersecting boundary cells with weight <code>w=hits/5 ∈ [0.2, 0.8]</code>; 621 outside cells hidden). Exported CSVs and masked map/cursor means apply these exact overlap weights (<code>Σ PM₂.₅·w / Σ w</code>).</li>
+  <li><strong>Evaluated ML vs. Experimental NWP Forecasts:</strong> Only <code>+1h..+24h</code> are trained and evaluated ML models; <code>+36h..+72h</code> are un-evaluated <strong>Experimental Extended NWP</strong> forecasts (80% CAMS+ERA5 + 20% +24h RF anchor).</li>
 </ul>
 
 <h2>2. Temporal Holdout Benchmark (2023–2025 → Jan 01 – Dec 03, 2026)</h2>
@@ -83,7 +83,7 @@
 <tr><td><strong>AOD</strong> (<code>aod</code>)</td><td class='num'>7.495</td></tr>
 <tr><td><strong>Latitude</strong> (<code>latitude</code>)</td><td class='num'>6.189</td></tr></tbody>
 </table>
-<p><strong>Disjoint 2026 CQR Partitioning (296,955 total rows):</strong> <code>n_cal=5,000</code> disjoint calibration rows fit <code>q_adj = ±32.7 µg/m³</code>; a separate non-overlapping <code>n_eval=20,000</code> evaluation partition tests empirical coverage (remaining 271,955 rows stay uncalibrated). Raw 90% coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> (average full interval width <strong>163.2 µg/m³</strong>).</p>
+<p><strong>Non-Overlapping 2026 CQR Partitioning (296,955 total rows):</strong> Using a single random permutation, <code>n_cal=5,000</code> calibration rows fit <code>q_adj = ±32.7 µg/m³</code> and a mutually exclusive, strictly non-overlapping <code>n_eval=20,000</code> evaluation partition tests empirical coverage (remaining 271,955 rows stay uncalibrated). Raw 90% coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> (average full interval width <strong>163.2 µg/m³</strong>).</p>
 <table>
   <thead><tr><th>Stratum (Season / PM₂.₅ Band)</th><th style="text-align:right">Eval Samples</th><th style="text-align:right">Empirical Coverage</th><th style="text-align:right">Avg Width (µg/m³)</th></tr></thead>
   <tbody><tr><td>Winter (Nov-Feb)</td><td class='num'>5,584</td><td class='num'>81.1%</td><td class='num'>253.3</td></tr>

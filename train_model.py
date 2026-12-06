@@ -743,7 +743,7 @@ def train_and_evaluate_models():
         if dt_str in seen_dates:
             continue
         seen_dates.add(dt_str)
-        sigma_val = round(float(row["residual"] / max(res_std, 1.0)), 1)
+        sigma_val = round(float((row["residual"] - res_mean) / max(res_std, 1.0)), 1)
         anomalies_list.append({
             "date_str": dt_str,
             "full_date": row["Timestamp"].strftime("%Y-%m-%d"),
@@ -799,7 +799,7 @@ def train_and_evaluate_models():
         "n_test": int(test_mask.sum()),
         "train_period": train_period_label,
         "test_period": test_period_label,
-        "aod_source": "Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors, zero PM2.5 leakage)",
+        "aod_source": "Hourly CAMS reanalysis-derived AOD (~40 km, IDW 5 Delhi anchors, zero PM2.5 leakage)",
         "blh_source": "Open-Meteo ERA5 Planetary Boundary Layer Height (plus meteorology-only RF fill for Jan-Jul 2024)",
         "feature_names": spatial_feature_cols,
         "gapfill_feature_names": gapfill_feature_cols,

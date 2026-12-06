@@ -210,7 +210,7 @@
   "n_test": 296955,
   "train_period": "2023-2025",
   "test_period": "Jan 01, 2026 \u2013 Dec 03, 2026 (chronological holdout)",
-  "aod_source": "Open-Meteo CAMS Reanalysis AOD (IDW 5 Delhi anchors, zero PM2.5 leakage)",
+  "aod_source": "Hourly CAMS reanalysis-derived AOD (~40 km, IDW 5 Delhi anchors, zero PM2.5 leakage)",
   "blh_source": "Open-Meteo ERA5 Planetary Boundary Layer Height (plus meteorology-only RF fill for Jan-Jul 2024)",
   "feature_names": [
     "aod",
