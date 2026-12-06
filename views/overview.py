@@ -140,7 +140,7 @@ def render_overview_page():
                 is_overview=True,
                 stations=stations,
                 wind_data=weather if is_live else {"wind_speed": 5.4, "wind_direction": 290},
-                show_wind=True,
+                show_wind=False,
                 initial_center=ov_center,
                 initial_zoom=ov_zoom,
             )

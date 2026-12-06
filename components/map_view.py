@@ -56,8 +56,10 @@ def render_leaflet_fused_map(
     frames_json = _safe_json_dumps(prediction_frames or [])
     has_frames_js = "true" if (prediction_frames and len(prediction_frames) > 1) else "false"
     show_fires_js = "true" if show_fires else "false"
+    is_overview_js = "true" if is_overview else "false"
     mask_delhi_js = "true" if mask_delhi else "false"
-    boundary_json = _safe_json_dumps(load_delhi_boundary_geojson()) if mask_delhi else "null"
+    need_delhi_poly = mask_delhi or ((not is_overview) and (show_wind or ("wind" in (active_layer or "").lower())))
+    boundary_json = _safe_json_dumps(load_delhi_boundary_geojson()) if need_delhi_poly else "null"
     
     # Normalize basemap theme key
     theme_key = (basemap_theme or "positron").lower()
@@ -878,11 +880,34 @@ def render_leaflet_fused_map(
                 }});
             }}
 
-            // 3. Live & Predicted Wind Streamlines & Animated Vectors
-            var windEnabled = (layerMode === "wind" || { "true" if show_wind else "false" });
+            // 3. Live & Predicted Wind Streamlines & Animated Vectors (Full Map Delhi Polygon Only)
+            var isOverviewMap = {is_overview_js};
+            var windEnabled = (!isOverviewMap) && (layerMode === "wind" || { "true" if show_wind else "false" });
             var windMarkers = [];
             var activeWindDir = Number(windInfo.wind_direction || 290);
             var activeWindSpeed = Number(windInfo.wind_speed || 5.4);
+
+            var delhiOuterRing = null;
+            if (delhiBoundaryGeo && delhiBoundaryGeo.features && delhiBoundaryGeo.features.length > 0) {{
+                var g0 = delhiBoundaryGeo.features[0].geometry;
+                if (g0 && g0.type === "Polygon" && g0.coordinates.length > 0) {{
+                    delhiOuterRing = g0.coordinates[0];
+                }} else if (g0 && g0.type === "MultiPolygon" && g0.coordinates.length > 0 && g0.coordinates[0].length > 0) {{
+                    delhiOuterRing = g0.coordinates[0][0];
+                }}
+            }}
+
+            function isPointInDelhiRing(lon, lat) {{
+                if (!delhiOuterRing || delhiOuterRing.length < 3) return true;
+                var inside = false;
+                for (var i = 0, j = delhiOuterRing.length - 1; i < delhiOuterRing.length; j = i++) {{
+                    var xi = delhiOuterRing[i][0], yi = delhiOuterRing[i][1];
+                    var xj = delhiOuterRing[j][0], yj = delhiOuterRing[j][1];
+                    var intersect = ((yi > lat) !== (yj > lat)) && (lon < (xj - xi) * (lat - yi) / ((yj - yi) || 1e-12) + xi);
+                    if (intersect) inside = !inside;
+                }}
+                return inside;
+            }}
 
             function degToCompass(deg) {{
                 var dirs = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSW','SW','WSW','W','WNW','NW','NNW'];
@@ -898,7 +923,7 @@ def render_leaflet_fused_map(
                 if (pill) {{
                     if (windEnabled) {{
                         pill.style.display = 'block';
-                        pill.innerText = '💨 Flow: ' + degToCompass(activeWindDir) + ' → ' + degToCompass(downwindDeg) + ' (' + Math.round(activeWindDir) + '°) · ' + activeWindSpeed.toFixed(1) + ' km/h';
+                        pill.innerText = '💨 Delhi Flow: ' + degToCompass(activeWindDir) + ' → ' + degToCompass(downwindDeg) + ' (' + Math.round(activeWindDir) + '°) · ' + activeWindSpeed.toFixed(1) + ' km/h';
                     }} else {{
                         pill.style.display = 'none';
                     }}
@@ -914,62 +939,110 @@ def render_leaflet_fused_map(
                 var initDownwindDeg = (activeWindDir + 180) % 360;
                 var latSpan = ncrBounds.lat_max - ncrBounds.lat_min;
                 var lonSpan = ncrBounds.lon_max - ncrBounds.lon_min;
-                for (var r_idx = 1; r_idx <= 5; r_idx++) {{
-                    for (var c_idx = 1; c_idx <= 5; c_idx++) {{
-                        var wLat = ncrBounds.lat_min + (r_idx / 6) * latSpan;
-                        var wLon = ncrBounds.lon_min + (c_idx / 6) * lonSpan;
+                for (var r_idx = 1; r_idx <= 7; r_idx++) {{
+                    for (var c_idx = 1; c_idx <= 7; c_idx++) {{
+                        var wLat = ncrBounds.lat_min + (r_idx / 8) * latSpan;
+                        var wLon = ncrBounds.lon_min + (c_idx / 8) * lonSpan;
+                        if (!isPointInDelhiRing(wLon, wLat)) continue;
                         var arrowSvg = `
-                            <svg class="wind-svg-rot" width="24" height="24" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{initDownwindDeg}}deg); transition: transform 0.3s ease;">
+                            <svg class="wind-svg-rot" width="22" height="22" viewBox="0 0 24 24" fill="none" style="transform: rotate(${{initDownwindDeg}}deg); transition: transform 0.3s ease;">
                                 <path d="M12 2L19 21L12 17L5 21L12 2Z" fill="#0284c7" stroke="#ffffff" stroke-width="1.2" opacity="0.88"/>
                             </svg>
                         `;
                         var windIcon = L.divIcon({{
                             html: arrowSvg,
                             className: 'wind-arrow-wrap',
-                            iconSize: [24, 24],
-                            iconAnchor: [12, 12]
+                            iconSize: [22, 22],
+                            iconAnchor: [11, 11]
                         }});
                         var wm = L.marker([wLat, wLon], {{ icon: windIcon, interactive: false }}).addTo(map);
                         windMarkers.push(wm);
                     }}
                 }}
 
-                // Smooth 60 FPS Canvas Wind Streamlines inside #map-container
+                // Smooth 60 FPS Canvas Wind Streamlines clipped strictly to NCT Delhi boundary
                 var windCanvas = document.getElementById('wind-stream-canvas');
                 var mapBox = document.getElementById('map-container');
                 if (windCanvas && mapBox) {{
                     windCanvas.style.display = 'block';
                     var ctx = windCanvas.getContext('2d');
+                    var projRing = [];
+                    var delhiBox = {{ minX: 0, maxX: 800, minY: 0, maxY: 560 }};
+
+                    function updateProjectedDelhiPoly() {{
+                        var W = windCanvas.width;
+                        var H = windCanvas.height;
+                        if (!delhiOuterRing || delhiOuterRing.length < 3) {{
+                            projRing = [];
+                            delhiBox = {{ minX: 0, maxX: W, minY: 0, maxY: H }};
+                            return;
+                        }}
+                        projRing = [];
+                        var mnX = Infinity, mxX = -Infinity, mnY = Infinity, mxY = -Infinity;
+                        for (var i = 0; i < delhiOuterRing.length; i++) {{
+                            var p = map.latLngToContainerPoint([delhiOuterRing[i][1], delhiOuterRing[i][0]]);
+                            projRing.push([p.x, p.y]);
+                            if (p.x < mnX) mnX = p.x;
+                            if (p.x > mxX) mxX = p.x;
+                            if (p.y < mnY) mnY = p.y;
+                            if (p.y > mxY) mxY = p.y;
+                        }}
+                        delhiBox = {{
+                            minX: Math.max(0, mnX),
+                            maxX: Math.min(W, mxX),
+                            minY: Math.max(0, mnY),
+                            maxY: Math.min(H, mxY)
+                        }};
+                    }}
+
                     function resizeWindCanvas() {{
                         windCanvas.width = mapBox.clientWidth || 800;
                         windCanvas.height = mapBox.clientHeight || 560;
+                        updateProjectedDelhiPoly();
                     }}
                     resizeWindCanvas();
                     window.addEventListener('resize', resizeWindCanvas);
 
-                    var numParticles = 140;
+                    function spawnPt() {{
+                        var bw = Math.max(20, delhiBox.maxX - delhiBox.minX);
+                        var bh = Math.max(20, delhiBox.maxY - delhiBox.minY);
+                        return {{
+                            x: delhiBox.minX + Math.random() * bw,
+                            y: delhiBox.minY + Math.random() * bh,
+                            age: 0,
+                            maxAge: 42 + Math.floor(Math.random() * 42),
+                            speedScale: 0.75 + Math.random() * 0.55
+                        }};
+                    }}
+
+                    var numParticles = 150;
                     var particles = [];
                     for (var pIdx = 0; pIdx < numParticles; pIdx++) {{
-                        particles.push({{
-                            x: Math.random() * windCanvas.width,
-                            y: Math.random() * windCanvas.height,
-                            age: Math.floor(Math.random() * 65),
-                            maxAge: 45 + Math.floor(Math.random() * 45),
-                            speedScale: 0.75 + Math.random() * 0.55
-                        }});
+                        var sp = spawnPt();
+                        sp.age = Math.floor(Math.random() * sp.maxAge);
+                        particles.push(sp);
                     }}
 
                     function stepWindStreamlines() {{
                         var W = windCanvas.width;
                         var H = windCanvas.height;
                         if (W > 0 && H > 0) {{
-                            // Fade previous trails smoothly without darkening the underlying map tiles
                             ctx.globalCompositeOperation = 'destination-out';
                             ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
                             ctx.fillRect(0, 0, W, H);
                             ctx.globalCompositeOperation = 'source-over';
 
-                            // Downwind screen vector: +x East, -y North (so cos is -vy)
+                            ctx.save();
+                            if (projRing.length >= 3) {{
+                                ctx.beginPath();
+                                ctx.moveTo(projRing[0][0], projRing[0][1]);
+                                for (var pi = 1; pi < projRing.length; pi++) {{
+                                    ctx.lineTo(projRing[pi][0], projRing[pi][1]);
+                                }}
+                                ctx.closePath();
+                                ctx.clip();
+                            }}
+
                             var downwindRad = ((activeWindDir + 180) % 360) * Math.PI / 180.0;
                             var baseVx = Math.sin(downwindRad);
                             var baseVy = -Math.cos(downwindRad);
@@ -982,7 +1055,6 @@ def render_leaflet_fused_map(
                                 var pt = particles[k];
                                 var oldX = pt.x;
                                 var oldY = pt.y;
-                                // Slight harmonic streamline curvature across Delhi topography
                                 var swirl = 0.08 * Math.sin(pt.x * 0.014 + pt.y * 0.011);
                                 var vx = (baseVx - baseVy * swirl) * pxPerFrame * pt.speedScale;
                                 var vy = (baseVy + baseVx * swirl) * pxPerFrame * pt.speedScale;
@@ -991,27 +1063,27 @@ def render_leaflet_fused_map(
                                 pt.y += vy;
                                 pt.age += 1;
 
-                                var alpha = Math.sin((pt.age / pt.maxAge) * Math.PI) * 0.85;
+                                var alpha = Math.sin((pt.age / pt.maxAge) * Math.PI) * 0.88;
                                 ctx.strokeStyle = 'rgba(56, 189, 248, ' + alpha.toFixed(3) + ')';
                                 ctx.beginPath();
                                 ctx.moveTo(oldX, oldY);
                                 ctx.lineTo(pt.x, pt.y);
                                 ctx.stroke();
 
-                                if (pt.age >= pt.maxAge || pt.x < -10 || pt.x > W + 10 || pt.y < -10 || pt.y > H + 10) {{
-                                    pt.x = Math.random() * W;
-                                    pt.y = Math.random() * H;
-                                    pt.age = 0;
-                                    pt.maxAge = 45 + Math.floor(Math.random() * 45);
+                                if (pt.age >= pt.maxAge || pt.x < delhiBox.minX - 10 || pt.x > delhiBox.maxX + 10 || pt.y < delhiBox.minY - 10 || pt.y > delhiBox.maxY + 10) {{
+                                    particles[k] = spawnPt();
                                 }}
                             }}
+                            ctx.restore();
                         }}
                         requestAnimationFrame(stepWindStreamlines);
                     }}
 
-                    // Clear trails gracefully when panning/zooming
                     map.on('movestart zoomstart', function() {{
                         ctx.clearRect(0, 0, windCanvas.width, windCanvas.height);
+                    }});
+                    map.on('moveend zoomend viewreset', function() {{
+                        updateProjectedDelhiPoly();
                     }});
                     requestAnimationFrame(stepWindStreamlines);
                 }}
