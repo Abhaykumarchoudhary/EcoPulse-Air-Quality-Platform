@@ -828,29 +828,29 @@ def render_leaflet_fused_map(
                         fillOpacity: fillOpacity
                     }}).addTo(map);
 
-                    // Gap-filled subtle hatch pattern overlay
-                    if (cell.is_gap_filled && layerMode !== "smooth") {{
+                    // Gap-filled subtle dark tint overlay (must be interactive: false so underlying cell hover/click works!)
+                    if (cell.is_gap_filled && layerMode !== "smooth" && layerMode !== "gap_filled") {{
                         L.rectangle(bounds, {{
                             color: "transparent",
                             weight: 0,
                             fillColor: "#0f172a",
-                            fillOpacity: 0.22
+                            fillOpacity: 0.16,
+                            interactive: false
                         }}).addTo(map);
                     }}
 
                     // Hover interaction: Live update HUD for active cursor time
                     rect.on('mouseover', function() {{
-                        rect.setStyle({{ color: '#38bdf8', weight: 2.0 }});
-                        rect.bringToFront();
+                        rect.setStyle({{ color: '#38bdf8', weight: 2.2 }});
 
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
                         var timeTag = (fObj && fObj.is_forecast) ? (' (' + fObj.short_label + ' Forecast)') : '';
                         hudTitle.innerText = cell.nearest_station + timeTag;
                         hudCoords.innerText = cell.center_lat.toFixed(3) + '°N, ' + cell.center_lon.toFixed(3) + '°E';
                         hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cell.cur_bg}}; color:${{cell.cur_text}};">${{cell.cur_pm25}} µg/m³ (${{cell.cur_cat}})</span>`;
-                        hudAod.innerText = cell.cur_aod + ' (MCD19A2)';
+                        hudAod.innerText = cell.cur_aod + ' (CAMS/AOD)';
                         hudSigma.innerText = '± ' + cell.cur_sigma + ' µg/m³';
-                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'MODIS Satellite Fused');
+                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'Satellite AOD Fused');
                     }});
 
                     rect.on('mouseout', function() {{
