@@ -93,19 +93,27 @@ def render_leaflet_fused_map(
                 <div class="legend-title">
                     <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
                 </div>
-                <div class="legend-swatches">
-                    <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
-                    <div class="legend-swatch" style="background:#84cc16;" title="31-60 Satisfactory"></div>
-                    <div class="legend-swatch" style="background:#eab308;" title="61-90 Moderate"></div>
-                    <div class="legend-swatch" style="background:#f97316;" title="91-120 Poor"></div>
-                    <div class="legend-swatch" style="background:#ef4444;" title="121-250 Very Poor"></div>
-                    <div class="legend-swatch" style="background:#7f1d1d;" title="250+ Severe"></div>
-                    <div class="legend-swatch-hatch" title="Gap-filled model"></div>
+                <div class="legend-grid-row">
+                    <div class="legend-bar-seg" style="background:#22c55e;" title="0–30 Good"></div>
+                    <div class="legend-bar-seg" style="background:#84cc16;" title="30–60 Satisfactory"></div>
+                    <div class="legend-bar-seg" style="background:#eab308;" title="60–90 Moderate"></div>
+                    <div class="legend-bar-seg" style="background:#f97316;" title="90–120 Poor"></div>
+                    <div class="legend-bar-seg" style="background:#ef4444;" title="120–250 Very Poor"></div>
+                    <div class="legend-bar-seg end-aqi" style="background:#7f1d1d;" title="250+ Severe"></div>
+                    <div></div>
+                    <div class="legend-bar-gap" title="Dashed border = Gap-filled (Cloud/Haze)"></div>
                 </div>
-                <div class="legend-scale-labels">
-                    <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
+                <div class="legend-grid-row">
+                    <div class="legend-lbl">0–30</div>
+                    <div class="legend-lbl">30–60</div>
+                    <div class="legend-lbl">60–90</div>
+                    <div class="legend-lbl">90–120</div>
+                    <div class="legend-lbl">120–250</div>
+                    <div class="legend-lbl">250+</div>
+                    <div></div>
+                    <div class="legend-lbl">Gap-fill</div>
                 </div>
-                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Teal dashed = boundary cell" if mask_delhi else "Dashed outline = Gap-filled (Cloud/Haze) · Hover cell for telemetry"}</div>
     """
     legend_on_map_html = "" if is_overview else f'<div class="map-legend-box">{legend_inner_html}</div>'
     legend_below_map_html = f'<div class="map-legend-below">{legend_inner_html}</div>' if is_overview else ""
@@ -278,11 +286,6 @@ def render_leaflet_fused_map(
                 font-size: 11px;
                 color: #1e293b;
             }}
-            .map-legend-below .legend-swatch,
-            .map-legend-below .legend-swatch-hatch {{
-                flex: 1;
-                width: auto;
-            }}
             .legend-title {{
                 font-weight: 700;
                 font-size: 11.5px;
@@ -292,36 +295,47 @@ def render_leaflet_fused_map(
                 align-items: center;
                 gap: 6px;
             }}
-            .legend-swatches {{
-                display: flex;
+            .legend-grid-row {{
+                display: grid;
+                grid-template-columns: repeat(6, minmax(28px, 1fr)) 10px minmax(42px, 1fr);
+                align-items: center;
+                gap: 0;
+            }}
+            .legend-bar-seg {{
                 height: 12px;
+                border-top: 1px solid #cbd5e1;
+                border-bottom: 1px solid #cbd5e1;
+            }}
+            .legend-bar-seg:first-child {{
+                border-left: 1px solid #cbd5e1;
+                border-top-left-radius: 3px;
+                border-bottom-left-radius: 3px;
+            }}
+            .legend-bar-seg.end-aqi {{
+                border-right: 1px solid #cbd5e1;
+                border-top-right-radius: 3px;
+                border-bottom-right-radius: 3px;
+            }}
+            .legend-bar-gap {{
+                height: 12px;
+                border: 1.5px dashed #1e293b;
                 border-radius: 3px;
-                overflow: hidden;
-                margin-bottom: 4px;
-                border: 1px solid #cbd5e1;
-            }}
-            .legend-swatch {{
-                width: 28px;
-                height: 100%;
-            }}
-            .legend-swatch-hatch {{
-                width: 30px;
-                height: 100%;
                 background: repeating-linear-gradient(
                     45deg,
-                    #94a3b8,
-                    #94a3b8 2px,
-                    #e2e8f0 2px,
-                    #e2e8f0 6px
+                    #cbd5e1,
+                    #cbd5e1 2px,
+                    #f8fafc 2px,
+                    #f8fafc 6px
                 );
             }}
-            .legend-scale-labels {{
-                display: flex;
-                justify-content: space-between;
+            .legend-lbl {{
                 font-size: 9.5px;
-                color: #64748b;
+                color: #475569;
                 font-weight: 600;
+                text-align: center;
+                margin-top: 4px;
                 margin-bottom: 3px;
+                white-space: nowrap;
             }}
             .legend-subnote {{
                 font-size: 9.5px;
@@ -746,20 +760,21 @@ def render_leaflet_fused_map(
             function getAqiCat(pm) {{
                 for (var idx = 0; idx < categoriesList.length; idx++) {{
                     var c = categoriesList[idx];
-                    if (pm >= c.min && pm <= c.max) return c;
+                    if (pm <= c.max) return c;
                 }}
                 return categoriesList[categoriesList.length - 1];
             }}
 
-            // Initialize mutable current fields for grid & live stations
+            // Initialize mutable current fields for grid & live stations using exact continuous threshold lookup
             gridData.forEach(function(cell) {{
+                var cat0 = getAqiCat(cell.pm25);
                 cell.cur_pm25 = cell.pm25;
                 cell.cur_aod = cell.aod;
                 cell.cur_sigma = cell.sigma || 14.2;
-                cell.cur_cat = cell.category;
-                cell.cur_color = cell.color;
-                cell.cur_bg = cell.bg_color;
-                cell.cur_text = cell.text_color;
+                cell.cur_cat = cat0.name;
+                cell.cur_color = cat0.color;
+                cell.cur_bg = cat0.bg;
+                cell.cur_text = cat0.text;
             }});
             stationsData.forEach(function(st) {{
                 st.live_pm25 = st.pm25;
@@ -826,9 +841,11 @@ def render_leaflet_fused_map(
                     var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
                     var fillColor = cell.cur_color;
                     var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
+                    var isGapCell = Boolean(cell.is_gap_filled);
                     var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : "#ffffff");
-                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : 0.35);
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (isGapCell ? "#1e293b" : "#ffffff"));
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : (isGapCell ? 0.75 : 0.35));
+                    var dashPattern = (isBoundaryCell || isGapCell) ? '3,2' : null;
 
                     if (layerMode === "aod") {{
                         var aodVal = cell.cur_aod;
@@ -845,21 +862,10 @@ def render_leaflet_fused_map(
                     var rect = L.rectangle(bounds, {{
                         color: strokeColor,
                         weight: strokeWidth,
-                        dashArray: isBoundaryCell ? '3,3' : null,
+                        dashArray: dashPattern,
                         fillColor: fillColor,
                         fillOpacity: fillOpacity
                     }}).addTo(map);
-
-                    // Gap-filled subtle dark tint overlay (must be interactive: false so underlying cell hover/click works!)
-                    if (cell.is_gap_filled && layerMode !== "smooth" && layerMode !== "gap_filled") {{
-                        L.rectangle(bounds, {{
-                            color: "transparent",
-                            weight: 0,
-                            fillColor: "#0f172a",
-                            fillOpacity: 0.16,
-                            interactive: false
-                        }}).addTo(map);
-                    }}
 
                     // Hover interaction: Live update HUD for active cursor time
                     rect.on('mouseover', function() {{
@@ -876,7 +882,7 @@ def render_leaflet_fused_map(
                     }});
 
                     rect.on('mouseout', function() {{
-                        rect.setStyle({{ color: strokeColor, weight: strokeWidth }});
+                        rect.setStyle({{ color: strokeColor, weight: strokeWidth, dashArray: dashPattern }});
                     }});
 
                     rect.bindPopup(function() {{

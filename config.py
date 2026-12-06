@@ -43,7 +43,7 @@ AQI_CATEGORIES = [
 
 def get_pm25_category(val: float):
     for cat in AQI_CATEGORIES:
-        if cat["min"] <= val <= cat["max"]:
+        if val <= cat["max"]:
             return cat
     return AQI_CATEGORIES[-1]
 
