@@ -30,20 +30,45 @@ AREA_PRESETS = {
     "Gurugram":      {"center": [28.4501, 77.0667], "zoom": 12, "lat_min": 28.35, "lat_max": 28.52, "lon_min": 76.92, "lon_max": 77.16},
 }
 
-# CPCB PM2.5 standard categories and color hex codes
-# Matches standard air quality bands
+# CPCB PM2.5 standard categories and color hex codes (continuous upper bounds, zero float gaps)
 AQI_CATEGORIES = [
-    {"name": "Good", "min": 0, "max": 30, "color": "#22c55e", "bg": "#dcfce7", "text": "#15803d"},
-    {"name": "Satisfactory", "min": 31, "max": 60, "color": "#84cc16", "bg": "#ecfccb", "text": "#3f6212"},
-    {"name": "Moderate", "min": 61, "max": 90, "color": "#eab308", "bg": "#fef9c3", "text": "#854d0e"},
-    {"name": "Poor", "min": 91, "max": 120, "color": "#f97316", "bg": "#ffedd5", "text": "#9a3412"},
-    {"name": "Very Poor", "min": 121, "max": 250, "color": "#ef4444", "bg": "#fee2e2", "text": "#991b1b"},
-    {"name": "Severe", "min": 251, "max": 9999, "color": "#7f1d1d", "bg": "#fef2f2", "text": "#450a0a"},
+    {"name": "Good", "min": 0.0, "max": 30.0, "color": "#22c55e", "bg": "#dcfce7", "text": "#15803d"},
+    {"name": "Satisfactory", "min": 30.0, "max": 60.0, "color": "#84cc16", "bg": "#ecfccb", "text": "#3f6212"},
+    {"name": "Moderate", "min": 60.0, "max": 90.0, "color": "#eab308", "bg": "#fef9c3", "text": "#854d0e"},
+    {"name": "Poor", "min": 90.0, "max": 120.0, "color": "#f97316", "bg": "#ffedd5", "text": "#9a3412"},
+    {"name": "Very Poor", "min": 120.0, "max": 250.0, "color": "#ef4444", "bg": "#fee2e2", "text": "#991b1b"},
+    {"name": "Severe", "min": 250.0, "max": 9999.0, "color": "#7f1d1d", "bg": "#fef2f2", "text": "#450a0a"},
 ]
 
+_COLOR_STOPS = [
+    (0.0, (22, 163, 74)),      # #16a34a Rich Good green
+    (30.0, (34, 197, 94)),     # #22c55e Good / Sat boundary
+    (60.0, (132, 204, 22)),    # #84cc16 Satisfactory lime
+    (90.0, (234, 179, 8)),     # #eab308 Moderate yellow
+    (120.0, (249, 115, 22)),   # #f97316 Poor orange
+    (155.0, (239, 68, 68)),    # #ef4444 Very Poor bright red
+    (250.0, (185, 28, 28)),    # #b91c1c Upper Very Poor crimson
+    (350.0, (127, 29, 29)),    # #7f1d1d Severe dark maroon
+]
+
+def get_pm25_color_hex(val: float) -> str:
+    """Continuous piecewise-linear CPCB-anchored color hex preserving exact band hues."""
+    v = max(0.0, float(val))
+    for i in range(len(_COLOR_STOPS) - 1):
+        v0, c0 = _COLOR_STOPS[i]
+        v1, c1 = _COLOR_STOPS[i + 1]
+        if v <= v1:
+            t = (v - v0) / max(v1 - v0, 1e-6)
+            r = int(round(c0[0] + t * (c1[0] - c0[0])))
+            g = int(round(c0[1] + t * (c1[1] - c0[1])))
+            b = int(round(c0[2] + t * (c1[2] - c0[2])))
+            return f"#{r:02x}{g:02x}{b:02x}"
+    return "#7f1d1d"
+
 def get_pm25_category(val: float):
+    v = max(0.0, float(val))
     for cat in AQI_CATEGORIES:
-        if val <= cat["max"]:
+        if v <= cat["max"]:
             return cat
     return AQI_CATEGORIES[-1]
 

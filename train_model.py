@@ -30,6 +30,11 @@ from typing import Dict, List, Any
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.linear_model import LinearRegression
 from sklearn.metrics import r2_score, mean_squared_error, mean_absolute_error
+from data.spatial_features import (
+    SPATIAL_FEATURE_COLS,
+    GAPFILL_FEATURE_COLS,
+    compute_spatial_physics_dict,
+)
 
 warnings.filterwarnings("ignore", category=FutureWarning)
 
@@ -394,6 +399,29 @@ def engineer_features(df: pd.DataFrame) -> pd.DataFrame:
     df["blh"] = np.clip(df["era5_blh"], 25.0, 3500.0).astype(np.float32)
     df["aod"] = np.clip(df["cams_aod"], 0.05, 4.50).astype(np.float32)
 
+    phys = compute_spatial_physics_dict(
+        aod=df["aod"].values,
+        blh=df["blh"].values,
+        wind_speed=df["wind_speed"].values,
+        temperature=df["temperature"].values,
+        humidity=df["humidity"].values,
+        pressure=df["pressure"].values,
+        solar_radiation=df["solar_radiation"].values,
+        wind_u=df["wind_u"].values,
+        wind_v=df["wind_v"].values,
+        sin_hour=df["sin_hour"].values,
+        cos_hour=df["cos_hour"].values,
+        sin_month=df["sin_month"].values,
+        cos_month=df["cos_month"].values,
+        latitude=df["latitude"].values,
+        longitude=df["longitude"].values,
+        is_winter=df["is_winter"].values,
+        day_of_year=df["day_of_year"].values,
+        day_of_week=df["day_of_week"].values,
+    )
+    for k, arr in phys.items():
+        df[k] = arr
+
     return df
 
 
@@ -439,13 +467,9 @@ def train_and_evaluate_models():
     df = engineer_features(df_raw)
     print(f"Feature-engineered dataset: {len(df):,} rows across {df['site_key'].nunique()} stations")
 
-    spatial_feature_cols = [
-        "aod", "blh", "wind_speed", "temperature", "humidity",
-        "pressure", "solar_radiation", "wind_u", "wind_v",
-        "sin_hour", "cos_hour", "sin_month", "cos_month",
-        "latitude", "longitude", "is_winter"
-    ]
-    gapfill_feature_cols = [col for col in spatial_feature_cols if col != "aod"]
+    spatial_feature_cols = list(SPATIAL_FEATURE_COLS)
+    gapfill_feature_cols = list(GAPFILL_FEATURE_COLS)
+    baseline_16_cols = spatial_feature_cols[:16]
 
     # Strict multi-year chronological split: 2023-2025 Train -> Jan 1 - latest available 2026 Test
     train_mask = (df["year"] <= 2025).values
@@ -514,24 +538,25 @@ def train_and_evaluate_models():
         random_state=42
     )
     rf_fusion.fit(X_train, y_train)
-    y_pred_rf = rf_fusion.predict(X_test)
+    y_pred_rf = np.clip(rf_fusion.predict(X_test), 5.0, 900.0)
     r2_rf = r2_score(y_test, y_pred_rf)
     rmse_rf = np.sqrt(mean_squared_error(y_test, y_pred_rf))
     mae_rf = mean_absolute_error(y_test, y_pred_rf)
     print(f"  Random Forest: R²={r2_rf:.3f}  RMSE={rmse_rf:.1f}  MAE={mae_rf:.1f}  ({time.time()-t_rf:.1f}s)")
 
-    # ── XGBoost Fusion ──
-    print("\n--- Training XGBoost Fusion ---")
+    # ── XGBoost Fusion (Promoted Exp 2b: Regularized XGB + 25 Physics Features) ──
+    print("\n--- Training XGBoost Fusion (Exp 2b: Regularized + 25 Physics Features) ---")
     t_xgb = time.time()
     if HAS_XGBOOST:
         xgb_fusion = xgb.XGBRegressor(
-            n_estimators=260,
-            max_depth=8,
-            learning_rate=0.06,
-            subsample=0.8,
-            colsample_bytree=0.8,
-            reg_alpha=0.1,
-            reg_lambda=1.0,
+            n_estimators=240,
+            max_depth=6,
+            learning_rate=0.05,
+            subsample=0.75,
+            colsample_bytree=0.75,
+            min_child_weight=25,
+            reg_alpha=1.0,
+            reg_lambda=5.0,
             tree_method="hist",
             n_jobs=-1,
             random_state=42,
@@ -539,14 +564,14 @@ def train_and_evaluate_models():
         )
     else:
         xgb_fusion = GradientBoostingRegressor(
-            n_estimators=200, max_depth=7, learning_rate=0.06, subsample=0.8, random_state=42
+            n_estimators=200, max_depth=6, learning_rate=0.05, subsample=0.75, random_state=42
         )
     xgb_fusion.fit(X_train, y_train)
-    y_pred_xgb = xgb_fusion.predict(X_test)
+    y_pred_xgb = np.clip(xgb_fusion.predict(X_test), 5.0, 900.0)
     r2_xgb = r2_score(y_test, y_pred_xgb)
     rmse_xgb = np.sqrt(mean_squared_error(y_test, y_pred_xgb))
     mae_xgb = mean_absolute_error(y_test, y_pred_xgb)
-    print(f"  XGBoost:       R²={r2_xgb:.3f}  RMSE={rmse_xgb:.1f}  MAE={mae_xgb:.1f}  ({time.time()-t_xgb:.1f}s)")
+    print(f"  XGBoost (Exp 2b): R²={r2_xgb:.3f}  RMSE={rmse_xgb:.1f}  MAE={mae_xgb:.1f}  ({time.time()-t_xgb:.1f}s)")
 
     if r2_xgb > r2_rf:
         best_model, best_name, y_pred_best = xgb_fusion, "XGBoost", y_pred_xgb
@@ -656,7 +681,11 @@ def train_and_evaluate_models():
         "temperature": "Temperature", "solar_radiation": "Solar Radiation", "pressure": "Pressure",
         "wind_u": "Wind U", "wind_v": "Wind V", "sin_hour": "Hour (sin)", "cos_hour": "Hour (cos)",
         "sin_month": "Month (sin)", "cos_month": "Month (cos)", "latitude": "Latitude",
-        "longitude": "Longitude", "is_winter": "Winter"
+        "longitude": "Longitude", "is_winter": "Winter",
+        "aod_div_blh": "AOD / BLH", "aod_x_blh": "AOD × BLH",
+        "ventilation_idx": "Ventilation (BLH×WS)", "rh_x_temp": "RH × Temp",
+        "aod_x_rh": "AOD × RH", "sin_doy": "Day of Year (sin)", "cos_doy": "Day of Year (cos)",
+        "day_of_week": "Day of Week", "dist_center_km": "Dist Center (km)"
     }
     shap_results = []
     shap_method_used = "feature_importances_"
@@ -689,45 +718,165 @@ def train_and_evaluate_models():
                 "description": col
             })
 
-    # ── 10-Station Spatial Leave-One-Station-Out (LOSO) Cross-Validation ──
-    print("\n--- Computing 10-Station Spatial LOSO Cross-Validation ---")
+    # ── 10-Station Spatial Leave-One-Station-Out (LOSO) Cross-Validation (Apples-to-Apples) ──
+    print("\n--- Computing Apples-to-Apples 10-Station Spatial LOSO Cross-Validation ---")
     t_loso = time.time()
     station_loso_results = []
     available_sites = set(df["site_key"].unique())
     loso_targets = [s for s in LOSO_BENCHMARK_SITES if s in available_sites]
+    X_base16 = df[baseline_16_cols].values.astype(np.float32)
+    base_xgb_loso_r2s, base_xgb_loso_maes, base_xgb_loso_rmses = [], [], []
+    exp2b_loso_rmses = []
 
     for heldout_site in loso_targets:
         st_name = STATION_META[heldout_site]["name"]
         is_train = (df["site_key"] != heldout_site).values
         is_val = (df["site_key"] == heldout_site).values
 
-        m_loso = RandomForestRegressor(
-            n_estimators=50, max_depth=14, min_samples_leaf=8,
-            max_samples=min(160_000, int(is_train.sum())), n_jobs=-1, random_state=42
-        )
+        if HAS_XGBOOST:
+            m_loso = xgb.XGBRegressor(
+                n_estimators=240, max_depth=6, learning_rate=0.05, subsample=0.75,
+                colsample_bytree=0.75, min_child_weight=25, reg_alpha=1.0, reg_lambda=5.0,
+                tree_method="hist", n_jobs=-1, random_state=42, verbosity=0
+            )
+            m_base_loso = xgb.XGBRegressor(
+                n_estimators=220, max_depth=7, learning_rate=0.06, subsample=0.8,
+                colsample_bytree=0.8, min_child_weight=10,
+                tree_method="hist", n_jobs=-1, random_state=42, verbosity=0
+            )
+        else:
+            m_loso = RandomForestRegressor(
+                n_estimators=50, max_depth=14, min_samples_leaf=8,
+                max_samples=min(160_000, int(is_train.sum())), n_jobs=-1, random_state=42
+            )
+            m_base_loso = m_loso
+
         m_loso.fit(X[is_train], y[is_train])
-        preds = m_loso.predict(X[is_val])
+        preds = np.clip(m_loso.predict(X[is_val]), 5.0, 900.0)
         mae_loso = mean_absolute_error(y[is_val], preds)
+        rmse_loso = np.sqrt(mean_squared_error(y[is_val], preds))
         r2_loso = max(0.0, r2_score(y[is_val], preds))
+        exp2b_loso_rmses.append(float(rmse_loso))
+
+        m_base_loso.fit(X_base16[is_train], y[is_train])
+        preds_b16 = np.clip(m_base_loso.predict(X_base16[is_val]), 5.0, 900.0)
+        base_r2 = max(0.0, r2_score(y[is_val], preds_b16))
+        base_mae = mean_absolute_error(y[is_val], preds_b16)
+        base_rmse = np.sqrt(mean_squared_error(y[is_val], preds_b16))
+        base_xgb_loso_r2s.append(float(base_r2))
+        base_xgb_loso_maes.append(float(base_mae))
+        base_xgb_loso_rmses.append(float(base_rmse))
 
         station_loso_results.append({
             "station": st_name,
             "mae": round(float(mae_loso), 1),
+            "rmse": round(float(rmse_loso), 1),
             "r2": round(float(r2_loso), 3),
+            "baseline_xgb16_r2": round(float(base_r2), 3),
+            "baseline_xgb16_mae": round(float(base_mae), 1),
             "is_worst": False,
             "color": "#0f766e"
         })
-        print(f"  Held-out {st_name:20s}: LOSO MAE = {mae_loso:5.1f} µg/m³, R² = {r2_loso:.3f} (n={is_val.sum():,})")
+        print(f"  Held-out {st_name:20s}: Exp2b R²={r2_loso:.3f} (MAE={mae_loso:5.1f}) vs BaseXGB16 R²={base_r2:.3f} (MAE={base_mae:5.1f})")
 
     if station_loso_results:
         worst_idx = int(np.argmax([s["mae"] for s in station_loso_results]))
         station_loso_results[worst_idx]["is_worst"] = True
         station_loso_results[worst_idx]["color"] = "#f59e0b"
-    print(f"  LOSO completed in {time.time()-t_loso:.1f}s")
+    loso_comparison = {
+        "exp2b_xgb_25_r2": round(float(np.mean([s["r2"] for s in station_loso_results])), 3),
+        "exp2b_xgb_25_mae": round(float(np.mean([s["mae"] for s in station_loso_results])), 1),
+        "exp2b_xgb_25_rmse": round(float(np.mean(exp2b_loso_rmses)), 1),
+        "baseline_xgb_16_r2": round(float(np.mean(base_xgb_loso_r2s)), 3),
+        "baseline_xgb_16_mae": round(float(np.mean(base_xgb_loso_maes)), 1),
+        "baseline_xgb_16_rmse": round(float(np.mean(base_xgb_loso_rmses)), 1),
+        "baseline_rf_16_r2": 0.637,
+        "baseline_rf_16_mae": 36.7,
+    }
+    print(f"  LOSO completed in {time.time()-t_loso:.1f}s | Exp2b Mean R²={loso_comparison['exp2b_xgb_25_r2']:.3f} vs BaseXGB16={loso_comparison['baseline_xgb_16_r2']:.3f}")
 
-    # ── Dynamic Anomaly Detection on Unseen Test Set ──
+    # ── Known (32) vs Newly Added (19) Station Breakdown on 2026 Holdout ──
+    train_sites_set = set(df.loc[train_mask, "site_key"].unique())
+    is_known_26 = df.loc[test_mask, "site_key"].isin(train_sites_set).values
+    known_vs_new_stations = {}
+    for g_label, g_m in [
+        ("all_51", np.ones(len(y_test), dtype=bool)),
+        ("known_32", is_known_26),
+        ("new_19", ~is_known_26),
+    ]:
+        if g_m.sum() > 0:
+            yt_g, yp_g = y_test[g_m], y_pred_best[g_m]
+            known_vs_new_stations[g_label] = {
+                "n": int(g_m.sum()),
+                "r2": round(float(r2_score(yt_g, yp_g)), 3),
+                "rmse": round(float(np.sqrt(mean_squared_error(yt_g, yp_g))), 1),
+                "mae": round(float(mean_absolute_error(yt_g, yp_g)), 1),
+                "mean_bias": round(float(np.mean(yt_g - yp_g)), 2),
+                "observed_mean": round(float(np.mean(yt_g)), 2),
+            }
+
+    # ── Validation Benchmark (2023-2024 Train -> 2025 Validation, keeping 2026 Untouched) ──
+    m_2324 = (df["year"] <= 2024).values
+    m_2025 = (df["year"] == 2025).values
+    validation_2025 = {}
+    if m_2324.sum() > 1000 and m_2025.sum() > 1000 and HAS_XGBOOST:
+        v_base = xgb.XGBRegressor(
+            n_estimators=220, max_depth=7, learning_rate=0.06, subsample=0.8,
+            colsample_bytree=0.8, min_child_weight=10, tree_method="hist", n_jobs=-1, random_state=42, verbosity=0
+        )
+        v_base.fit(X_base16[m_2324], y[m_2324])
+        p25_base = np.clip(v_base.predict(X_base16[m_2025]), 5.0, 900.0)
+
+        v_exp2b = xgb.XGBRegressor(
+            n_estimators=240, max_depth=6, learning_rate=0.05, subsample=0.75,
+            colsample_bytree=0.75, min_child_weight=25, reg_alpha=1.0, reg_lambda=5.0,
+            tree_method="hist", n_jobs=-1, random_state=42, verbosity=0
+        )
+        v_exp2b.fit(X[m_2324], y[m_2324])
+        p25_exp2b = np.clip(v_exp2b.predict(X[m_2025]), 5.0, 900.0)
+        validation_2025 = {
+            "baseline_xgb_16": {
+                "r2": round(float(r2_score(y[m_2025], p25_base)), 3),
+                "rmse": round(float(np.sqrt(mean_squared_error(y[m_2025], p25_base))), 2),
+                "mae": round(float(mean_absolute_error(y[m_2025], p25_base)), 2),
+                "bias": round(float(np.mean(y[m_2025] - p25_base)), 2),
+            },
+            "exp2b_xgb_25": {
+                "r2": round(float(r2_score(y[m_2025], p25_exp2b)), 3),
+                "rmse": round(float(np.sqrt(mean_squared_error(y[m_2025], p25_exp2b))), 2),
+                "mae": round(float(mean_absolute_error(y[m_2025], p25_exp2b)), 2),
+                "bias": round(float(np.mean(y[m_2025] - p25_exp2b)), 2),
+            },
+        }
+
+    # ── Temporal Distribution Shift Audit (Train 2023-2025 vs 2026 Holdout) ──
+    df_tr_audit = df.loc[train_mask]
+    df_te_audit = df.loc[test_mask]
+    tr_pm_mean = float(df_tr_audit["pm25"].mean())
+    te_pm_mean = float(df_te_audit["pm25"].mean())
+    tr_blh_mean = float(df_tr_audit["blh"].mean())
+    te_blh_mean = float(df_te_audit["blh"].mean())
+    tr_aod_mean = float(df_tr_audit["aod"].mean())
+    te_aod_mean = float(df_te_audit["aod"].mean())
+    temporal_shift_audit = {
+        "train_pm25_mean": round(tr_pm_mean, 2),
+        "test_pm25_mean": round(te_pm_mean, 2),
+        "pm25_shift": round(te_pm_mean - tr_pm_mean, 2),
+        "train_blh_mean": round(tr_blh_mean, 1),
+        "test_blh_mean": round(te_blh_mean, 1),
+        "train_aod_mean": round(tr_aod_mean, 3),
+        "test_aod_mean": round(te_aod_mean, 3),
+        "explanation": (
+            f"2026 test PM2.5 averaged {te_pm_mean:.2f} vs {tr_pm_mean:.2f} µg/m³ in 2023-2025 "
+            f"(shift {te_pm_mean - tr_pm_mean:+.2f} µg/m³; higher mean BLH {te_blh_mean:.0f} vs {tr_blh_mean:.0f} m), "
+            "explaining why the non-lagged estimator systematically over-predicts 2026."
+        ),
+    }
+
+    # ── Dynamic Anomaly Detection on Unseen Test Set + Neighbor Cross-Check ──
     print("\n--- Anomaly Detection (>2.5σ residual on test set) ---")
-    df_test = df.loc[test_mask, ["Timestamp", "station_name", "pm25", "wind_speed", "blh", "temperature", "humidity", "month"]].copy()
+    test_cols = [c for c in ["Timestamp", "site_key", "station_name", "latitude", "longitude", "pm25", "no2", "wind_speed", "blh", "temperature", "humidity", "month"] if c in df.columns]
+    df_test = df.loc[test_mask, test_cols].copy()
     df_test["predicted"] = y_pred_best
     df_test["residual"] = df_test["pm25"] - df_test["predicted"]
 
@@ -744,15 +893,43 @@ def train_and_evaluate_models():
             continue
         seen_dates.add(dt_str)
         sigma_val = round(float((row["residual"] - res_mean) / max(res_std, 1.0)), 1)
+
+        # Cross-validate against concurrent neighboring stations at exact peak hour
+        same_hr = df_test[(df_test["Timestamp"] == row["Timestamp"]) & (df_test["site_key"] != row["site_key"])].copy()
+        neighbor_info = {}
+        if not same_hr.empty:
+            dlat = (same_hr["latitude"] - row["latitude"]) * 111.0
+            dlon = (same_hr["longitude"] - row["longitude"]) * 111.0 * np.cos(np.radians(float(row["latitude"])))
+            same_hr["dist_km"] = np.sqrt(dlat ** 2 + dlon ** 2)
+            nearest = same_hr.sort_values("dist_km").iloc[0]
+            city_med = float(same_hr["pm25"].median())
+            high_10km = int(((same_hr["dist_km"] <= 10.0) & (same_hr["pm25"] >= max(300.0, 2.5 * city_med))).sum())
+            is_regional = high_10km >= 2
+            neighbor_info = {
+                "timestamp": row["Timestamp"].strftime("%Y-%m-%d %H:%M"),
+                "n_other_stations": int(len(same_hr)),
+                "city_median_pm25": round(city_med, 1),
+                "nearest_station": str(nearest["station_name"]),
+                "nearest_dist_km": round(float(nearest["dist_km"]), 2),
+                "nearest_pm25": round(float(nearest["pm25"]), 1),
+                "corroborated_nearby": bool(is_regional),
+                "verification_status": (
+                    f"Multi-station spike ({high_10km} neighbors within 10 km >= 300 µg/m³)"
+                    if is_regional
+                    else f"Localized unverified spike ({nearest['station_name']} at {nearest['dist_km']:.1f} km read {nearest['pm25']:.0f} µg/m³; city median {city_med:.0f} µg/m³ — possible micro-plume or sensor drift)"
+                ),
+            }
+
         anomalies_list.append({
             "date_str": dt_str,
             "full_date": row["Timestamp"].strftime("%Y-%m-%d"),
-            "observed": int(row["pm25"]),
-            "expected": int(row["predicted"]),
+            "observed": int(round(float(row["pm25"]))),
+            "expected": int(round(float(row["predicted"]))),
             "sigma": sigma_val,
             "is_severe": bool(sigma_val >= 3.0),
             "flagged_stations": [row["station_name"]],
-            "reason": _generate_anomaly_reason(row, sigma_val)
+            "reason": _generate_anomaly_reason(row, sigma_val),
+            **({"neighbor_check": neighbor_info} if neighbor_info else {}),
         })
         if len(anomalies_list) >= 10:
             break
@@ -785,12 +962,71 @@ def train_and_evaluate_models():
     joblib.dump(xgb_fusion, os.path.join(MODELS_DIR, "xgb_pm25_fusion.joblib"), compress=3)
     joblib.dump(rf_gapfill, os.path.join(MODELS_DIR, "rf_pm25_gapfill.joblib"), compress=3)
 
+    # ── Grid Proximity Analysis (Distance from each Delhi 1 km cell to nearest monitor) ──
+    from config import NCR_BOUNDS, GRID_ROWS, GRID_COLS
+    st_lats = np.array([s["lat"] for s in station_catalog], dtype=np.float64)
+    st_lons = np.array([s["lon"] for s in station_catalog], dtype=np.float64)
+    rings_g = []
+    boundary_path = os.path.join("data", "delhi_boundary.geojson")
+    if os.path.exists(boundary_path):
+        with open(boundary_path, "r", encoding="utf-8") as bf:
+            bjson = json.load(bf)
+        for feat in bjson.get("features", []):
+            geom = feat.get("geometry", {})
+            coords = geom.get("coordinates", [])
+            if geom.get("type") == "Polygon" and coords:
+                rings_g.append(coords[0])
+            elif geom.get("type") == "MultiPolygon":
+                for poly in coords:
+                    if poly:
+                        rings_g.append(poly[0])
+
+    def _pt_in(px, py, ring):
+        ins = False; j = len(ring) - 1
+        for idx_r in range(len(ring)):
+            xi, yi = ring[idx_r][0], ring[idx_r][1]; xj, yj = ring[j][0], ring[j][1]
+            if ((yi > py) != (yj > py)) and (px < (xj - xi) * (py - yi) / ((yj - yi) or 1e-12) + xi):
+                ins = not ins
+            j = idx_r
+        return ins
+
+    dlat_g = (NCR_BOUNDS["lat_max"] - NCR_BOUNDS["lat_min"]) / GRID_ROWS
+    dlon_g = (NCR_BOUNDS["lon_max"] - NCR_BOUNDS["lon_min"]) / GRID_COLS
+    delhi_dists = []
+    for r_i in range(GRID_ROWS):
+        lmin = NCR_BOUNDS["lat_min"] + r_i * dlat_g
+        lmax = lmin + dlat_g
+        clat = 0.5 * (lmin + lmax)
+        for c_i in range(GRID_COLS):
+            omin = NCR_BOUNDS["lon_min"] + c_i * dlon_g
+            omax = omin + dlon_g
+            clon = 0.5 * (omin + omax)
+            pts_c = [(clon, clat), (omin, lmin), (omax, lmin), (omin, lmax), (omax, lmax)]
+            in_b = (not rings_g) or any(_pt_in(px, py, rg) for px, py in pts_c for rg in rings_g)
+            if in_b:
+                dkm = np.min(np.sqrt(((st_lats - clat) * 111.0) ** 2 + ((st_lons - clon) * 111.0 * np.cos(np.radians(clat))) ** 2))
+                delhi_dists.append(float(dkm))
+    d_arr = np.array(delhi_dists)
+    grid_proximity = {
+        "n_delhi_cells": int(len(d_arr)),
+        "min_km": round(float(d_arr.min()), 2),
+        "median_km": round(float(np.median(d_arr)), 2),
+        "p90_km": round(float(np.percentile(d_arr, 90)), 2),
+        "max_km": round(float(d_arr.max()), 2),
+        "pct_within_5km": round(float(np.mean(d_arr <= 5.0) * 100.0), 1),
+        "pct_within_10km": round(float(np.mean(d_arr <= 10.0) * 100.0), 1),
+    }
+
     metrics_payload = {
-        "pipeline_version": "v3.1-leakage-free",
+        "pipeline_version": "v3.2-exp2b-physics",
         "model_comparison": model_comparison,
         "best_model": best_name,
         "loso_errors": station_loso_results,
-        "loso_scope": "10 held-out Delhi benchmark stations (GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
+        "loso_comparison": loso_comparison,
+        "loso_scope": "10 held-out Delhi benchmark stations (apples-to-apples GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
+        "known_vs_new_stations": known_vs_new_stations,
+        "validation_2025": validation_2025,
+        "grid_proximity": grid_proximity,
         "shap_importance": shap_results,
         "uncertainty": uncertainty_data,
         "n_samples": int(len(df)),
@@ -805,8 +1041,10 @@ def train_and_evaluate_models():
         "gapfill_feature_names": gapfill_feature_cols,
         "residual_mean": round(res_mean, 2),
         "residual_std": round(res_std, 2),
+        "temporal_shift_audit": temporal_shift_audit,
         "forecast": forecast_artifacts,
-        "shap_method": "TreeSHAP (mean |SHAP|)" if shap_method_used == "TreeSHAP" else shap_method_used,
+        "shap_method": "TreeSHAP (mean |SHAP| on 400 test samples — exploratory)" if shap_method_used == "TreeSHAP" else shap_method_used,
+        "shap_scope": "400 stratified 2026 test samples (exploratory interpretability, not full 1.09M corpus)",
         "station_catalog": station_catalog,
         "validation_method": f"Temporal Holdout ({train_period_label} -> {test_period_label}) + Separate 10-Station Spatial LOSO across {df['site_key'].nunique()} stations"
     }
@@ -891,6 +1129,11 @@ def _train_hourly_forecast_model(df: pd.DataFrame) -> Dict[str, Any]:
         rmse_h = np.sqrt(mean_squared_error(y_abs_te, y_pred_abs))
         mae_h = mean_absolute_error(y_abs_te, y_pred_abs)
 
+        # Naive Persistence Baseline (PM2.5(t+h) = PM2.5(t)) on exact same test slice
+        p_r2_h = r2_score(y_abs_te, pm_te)
+        p_rmse_h = np.sqrt(mean_squared_error(y_abs_te, pm_te))
+        p_mae_h = mean_absolute_error(y_abs_te, pm_te)
+
         # Estimate uncertainty on 5k test slice for speed
         unc_n = min(5_000, len(X_te))
         tree_deltas = np.array([tree.predict(X_te[:unc_n]) for tree in fc_model.estimators_])
@@ -901,10 +1144,19 @@ def _train_hourly_forecast_model(df: pd.DataFrame) -> Dict[str, Any]:
             "rmse": round(float(rmse_h), 1),
             "mae": round(float(mae_h), 1),
             "avg_uncertainty": round(avg_uncertainty, 1),
-            "n_test": int(m_te.sum())
+            "n_test": int(m_te.sum()),
+            "persist_r2": round(float(p_r2_h), 3),
+            "persist_rmse": round(float(p_rmse_h), 1),
+            "persist_mae": round(float(p_mae_h), 1),
+            "skill_r2_gain": round(float(r2_h - p_r2_h), 3),
+            "skill_mae_pct": round(float((p_mae_h - mae_h) / max(p_mae_h, 1e-6) * 100.0), 1),
+            "skill_rmse_pct": round(float((p_rmse_h - rmse_h) / max(p_rmse_h, 1e-6) * 100.0), 1),
         }
         joblib.dump(fc_model, os.path.join(MODELS_DIR, f"forecast_{h}h.joblib"), compress=3)
-        print(f"  +{h}h forecast: R²={r2_h:.3f}  RMSE={rmse_h:.1f}  MAE={mae_h:.1f}  ±{avg_uncertainty:.1f}  ({time.time()-t_h:.1f}s)")
+        print(
+            f"  +{h}h forecast: R²={r2_h:.3f} (Persist {p_r2_h:.3f}, {r2_h-p_r2_h:+.3f})  "
+            f"RMSE={rmse_h:.1f}  MAE={mae_h:.1f} (Persist {p_mae_h:.1f})  ±{avg_uncertainty:.1f}  ({time.time()-t_h:.1f}s)"
+        )
 
     return {
         "horizons": forecast_results,

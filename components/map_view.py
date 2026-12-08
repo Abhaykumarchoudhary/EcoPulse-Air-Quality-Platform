@@ -600,21 +600,13 @@ def render_leaflet_fused_map(
             <!-- Bottom Left Legend -->
             <div class="map-legend-box">
                 <div class="legend-title">
-                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km Grid (45×45)</span>
+                    <span>PM<sub>2.5</sub> (µg/m³) · 1×1 km CPCB Scale</span>
                 </div>
-                <div class="legend-swatches">
-                    <div class="legend-swatch" style="background:#22c55e;" title="0-30 Good"></div>
-                    <div class="legend-swatch" style="background:#84cc16;" title="31-60 Satisfactory"></div>
-                    <div class="legend-swatch" style="background:#eab308;" title="61-90 Moderate"></div>
-                    <div class="legend-swatch" style="background:#f97316;" title="91-120 Poor"></div>
-                    <div class="legend-swatch" style="background:#ef4444;" title="121-250 Very Poor"></div>
-                    <div class="legend-swatch" style="background:#7f1d1d;" title="250+ Severe"></div>
-                    <div class="legend-swatch-hatch" title="Gap-filled model"></div>
-                </div>
-                <div class="legend-scale-labels">
+                <div class="legend-swatches" style="width: 210px; background: linear-gradient(90deg, #16a34a 0%, #22c55e 14%, #84cc16 28%, #eab308 42%, #f97316 56%, #ef4444 74%, #b91c1c 88%, #7f1d1d 100%);"></div>
+                <div class="legend-scale-labels" style="width: 210px;">
                     <span>0</span><span>30</span><span>60</span><span>90</span><span>120</span><span>250+</span>
                 </div>
-                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Hatched = Gap-filled (Cloud/Haze) · Hover for pixel telemetry"}</div>
+                <div class="legend-subnote">{"Masked to NCT Delhi (~1,483 km²) · Dashed border = boundary cell" if mask_delhi else "Good · Sat · Mod · Poor · Very Poor · Severe"}</div>
             </div>
 
             <canvas id="wind-stream-canvas" style="position:absolute; top:0; left:0; width:100%; height:100%; z-index:450; pointer-events:none; display:none;"></canvas>
@@ -722,11 +714,38 @@ def render_leaflet_fused_map(
             var hudDot = document.querySelector('.hud-live-dot');
 
             function getAqiCat(pm) {{
+                var v = Math.max(0, Number(pm || 0));
                 for (var idx = 0; idx < categoriesList.length; idx++) {{
                     var c = categoriesList[idx];
-                    if (pm >= c.min && pm <= c.max) return c;
+                    if (v <= c.max) return c;
                 }}
                 return categoriesList[categoriesList.length - 1];
+            }}
+
+            var COLOR_STOPS = [
+                [0,   [22, 163, 74]],
+                [30,  [34, 197, 94]],
+                [60,  [132, 204, 22]],
+                [90,  [234, 179, 8]],
+                [120, [249, 115, 22]],
+                [155, [239, 68, 68]],
+                [250, [185, 28, 28]],
+                [350, [127, 29, 29]]
+            ];
+            function getContinuousAqiColor(pm) {{
+                var v = Math.max(0, Number(pm || 0));
+                for (var i = 0; i < COLOR_STOPS.length - 1; i++) {{
+                    var v0 = COLOR_STOPS[i][0], c0 = COLOR_STOPS[i][1];
+                    var v1 = COLOR_STOPS[i + 1][0], c1 = COLOR_STOPS[i + 1][1];
+                    if (v <= v1) {{
+                        var t = (v - v0) / Math.max(v1 - v0, 1e-6);
+                        var r = Math.round(c0[0] + t * (c1[0] - c0[0]));
+                        var g = Math.round(c0[1] + t * (c1[1] - c0[1]));
+                        var b = Math.round(c0[2] + t * (c1[2] - c0[2]));
+                        return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+                    }}
+                }}
+                return '#7f1d1d';
             }}
 
             // Initialize mutable current fields for grid & live stations
@@ -768,27 +787,28 @@ def render_leaflet_fused_map(
                 }}).addTo(map);
             }}
 
-            // 1. Smooth Heatmap Mode via Leaflet-Heat
+            // 1. Smooth Heatmap Mode via Leaflet-Heat (CPCB 0..300+ calibrated stops)
             var heatLayerObj = null;
             if (layerMode === "smooth") {{
                 var heatPoints = [];
                 gridData.forEach(function(cell) {{
                     if (!maskDelhi || cell.in_delhi !== false) {{
-                        heatPoints.push([cell.center_lat, cell.center_lon, Math.min(1.0, cell.cur_pm25 / 235.0)]);
+                        heatPoints.push([cell.center_lat, cell.center_lon, Math.min(1.0, Math.max(0.02, cell.cur_pm25 / 300.0))]);
                     }}
                 }});
                 heatLayerObj = L.heatLayer(heatPoints, {{
-                    radius: 36,
-                    blur: 24,
+                    radius: 34,
+                    blur: 22,
                     maxZoom: 14,
                     max: 1.0,
                     gradient: {{
-                        0.15: '#22c55e',
-                        0.30: '#84cc16',
-                        0.48: '#eab308',
-                        0.65: '#f97316',
-                        0.85: '#ef4444',
-                        1.0: '#7f1d1d'
+                        0.10: '#22c55e',
+                        0.20: '#84cc16',
+                        0.30: '#eab308',
+                        0.40: '#f97316',
+                        0.60: '#ef4444',
+                        0.85: '#b91c1c',
+                        1.00: '#7f1d1d'
                     }}
                 }}).addTo(map);
             }}
@@ -802,11 +822,11 @@ def render_leaflet_fused_map(
                         return;
                     }}
                     var bounds = [[cell.lat_min, cell.lon_min], [cell.lat_max, cell.lon_max]];
-                    var fillColor = cell.cur_color;
+                    var fillColor = getContinuousAqiColor(cell.cur_pm25);
                     var isBoundaryCell = maskDelhi && (cell.delhi_mask_status === "boundary");
-                    var fillOpacity = (layerMode === "smooth") ? 0.05 : layerOpacity;
-                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : "#ffffff");
-                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.1 : 0.35);
+                    var fillOpacity = (layerMode === "smooth") ? 0.03 : layerOpacity;
+                    var strokeColor = (layerMode === "smooth") ? "transparent" : (isBoundaryCell ? "#0f766e" : (cell.is_gap_filled ? "#475569" : "rgba(255,255,255,0.45)"));
+                    var strokeWidth = (layerMode === "smooth") ? 0 : (isBoundaryCell ? 1.15 : (cell.is_gap_filled ? 0.7 : 0.30));
 
                     if (layerMode === "aod") {{
                         var aodVal = cell.cur_aod;
@@ -823,20 +843,10 @@ def render_leaflet_fused_map(
                     var rect = L.rectangle(bounds, {{
                         color: strokeColor,
                         weight: strokeWidth,
-                        dashArray: isBoundaryCell ? '3,3' : null,
+                        dashArray: (isBoundaryCell || cell.is_gap_filled) ? '3,3' : null,
                         fillColor: fillColor,
                         fillOpacity: fillOpacity
                     }}).addTo(map);
-
-                    // Gap-filled subtle hatch pattern overlay
-                    if (cell.is_gap_filled && layerMode !== "smooth") {{
-                        L.rectangle(bounds, {{
-                            color: "transparent",
-                            weight: 0,
-                            fillColor: "#0f172a",
-                            fillOpacity: 0.22
-                        }}).addTo(map);
-                    }}
 
                     // Hover interaction: Live update HUD for active cursor time
                     rect.on('mouseover', function() {{
@@ -845,12 +855,13 @@ def render_leaflet_fused_map(
 
                         var fObj = hasPredictionFrames ? predictionFrames[currentFrameIdx] : null;
                         var timeTag = (fObj && fObj.is_forecast) ? (' (' + fObj.short_label + ' Forecast)') : '';
-                        hudTitle.innerText = cell.nearest_station + timeTag;
+                        var distNote = cell.nearest_station_km !== undefined ? (' (' + cell.nearest_station_km + ' km)') : '';
+                        hudTitle.innerText = cell.nearest_station + distNote + timeTag;
                         hudCoords.innerText = cell.center_lat.toFixed(3) + '°N, ' + cell.center_lon.toFixed(3) + '°E';
                         hudPm.innerHTML = `<span class="hud-val-tag" style="background:${{cell.cur_bg}}; color:${{cell.cur_text}};">${{cell.cur_pm25}} µg/m³ (${{cell.cur_cat}})</span>`;
-                        hudAod.innerText = cell.cur_aod + ' (MCD19A2)';
+                        hudAod.innerText = cell.cur_aod + ' (CAMS AOD)';
                         hudSigma.innerText = '± ' + cell.cur_sigma + ' µg/m³';
-                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled (RF Model)' : 'MODIS Satellite Fused');
+                        hudSource.innerText = (fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Fill RF (No AOD)' : 'Exp 2b + Station Fusion');
                     }});
 
                     rect.on('mouseout', function() {{
@@ -864,15 +875,16 @@ def render_leaflet_fused_map(
                         var bLine = (maskDelhi && cell.delhi_mask_status === 'boundary')
                             ? '<span>🗺️ Coverage: <strong>Partial Boundary (w=' + ow + ')</strong></span>'
                             : (maskDelhi ? '<span>🗺️ Coverage: <strong>Interior NCT Delhi (w=1.0)</strong></span>' : '');
+                        var dKm = cell.nearest_station_km !== undefined ? (' (' + cell.nearest_station_km + ' km)') : '';
                         return `
                             <div class="custom-cell-popup">
-                                <div class="popup-station-name">${{cell.nearest_station}} (${{hTxt}})</div>
+                                <div class="popup-station-name">${{cell.nearest_station}}${{dKm}} (${{hTxt}})</div>
                                 <div class="popup-pm-val" style="color:${{cell.cur_color}};">${{cell.cur_pm25}} µg/m³</div>
                                 <div class="popup-category">${{cell.cur_cat}} Air Quality</div>
                                 <div class="popup-meta">
-                                    <span>🛰️ MODIS MAIAC AOD: <strong>${{cell.cur_aod}}</strong></span>
+                                    <span>🛰️ CAMS AOD (~40 km): <strong>${{cell.cur_aod}}</strong></span>
                                     <span>🎯 Uncertainty: <strong>± ${{cell.cur_sigma}} µg/m³</strong></span>
-                                    <span>📡 Data: <strong>${{(fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Filled Model' : 'Satellite AOD Fused')}}</strong></span>
+                                    <span>📡 Method: <strong>${{(fObj && fObj.is_forecast) ? fObj.source : (cell.is_gap_filled ? 'Gap-Fill RF Model' : 'Exp 2b + Station Fusion')}}</strong></span>
                                     ${{bLine}}
                                 </div>
                             </div>
@@ -1118,7 +1130,7 @@ def render_leaflet_fused_map(
                     var isWorst = st.is_worst;
                     var isTarget = (selectedStation && selectedStation !== "None" && selectedStation !== "All stations" &&
                         (st.name.toLowerCase() === selectedStation.toLowerCase() || st.name.toLowerCase().indexOf(selectedStation.toLowerCase()) !== -1));
-                    var markerColor = st.cur_pm25 >= 121 ? "#ef4444" : st.cur_pm25 >= 91 ? "#f97316" : st.cur_pm25 >= 61 ? "#eab308" : "#22c55e";
+                    var markerColor = getAqiCat(st.cur_pm25).color;
                     var ringStyle = isTarget ? "box-shadow: 0 0 0 4px #38bdf8, 0 4px 12px rgba(0,0,0,0.45); transform: scale(1.15);" : "";
 
                     var badgeHtml = `
@@ -1251,17 +1263,17 @@ def render_leaflet_fused_map(
                     cell.cur_aod = aod;
                     cell.cur_sigma = sig;
                     cell.cur_cat = cat.name;
-                    cell.cur_color = cat.color;
+                    cell.cur_color = getContinuousAqiColor(pm);
                     cell.cur_bg = cat.bg;
                     cell.cur_text = cat.text;
 
                     if (layerMode === "smooth" && (!maskDelhi || cell.in_delhi !== false)) {{
-                        newHeat.push([cell.center_lat, cell.center_lon, Math.min(1.0, pm / 235.0)]);
+                        newHeat.push([cell.center_lat, cell.center_lon, Math.min(1.0, Math.max(0.02, pm / 300.0))]);
                     }}
                     if (gridRects[i]) {{
                         var rObj = gridRects[i];
-                        var fCol = cat.color;
-                        var fOp = (layerMode === "smooth") ? 0.05 : layerOpacity;
+                        var fCol = cell.cur_color;
+                        var fOp = (layerMode === "smooth") ? 0.03 : layerOpacity;
                         if (layerMode === "aod") {{
                             fCol = aod > 0.85 ? "#b91c1c" : aod > 0.60 ? "#f97316" : aod > 0.35 ? "#eab308" : "#22c55e";
                         }} else if (layerMode === "gap_filled") {{

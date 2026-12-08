@@ -10,6 +10,7 @@ from data.scenario_engine import run_sensitivity_scenario
 from data.live_api import (
     fetch_live_delhi_air_quality,
     fetch_live_delhi_weather,
+    fetch_live_station_readings,
     generate_live_grid
 )
 import datetime
@@ -20,7 +21,8 @@ def render_simulator_view():
     if is_live:
         aq = fetch_live_delhi_air_quality()
         weather = fetch_live_delhi_weather()
-        baseline_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
+        stations = fetch_live_station_readings()
+        baseline_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather, stations=stations)
         date_label = f"Live ({datetime.datetime.now().strftime('%H:%M IST')})"
     else:
         baseline_grid = DEFAULT_GRID
@@ -62,11 +64,12 @@ def render_simulator_view():
         st.selectbox("Area", ["All Delhi-NCR (global)"], index=0, disabled=True, key="sim_area_fixed")
         
         if is_live and weather:
+            dq_note = f" <em>(clipped from {weather.get('raw_boundary_layer_height')} m — DQ logged)</em>" if weather.get("blh_clipped") else ""
             st.markdown(f"""
             <div style="background:#f0fdf4; border:1px solid #bbf7d0; border-radius:6px; padding:8px 10px; margin-top:8px; margin-bottom:8px; font-size:11.5px; color:#166534; line-height:1.45;">
                 <strong>Live Meteorological Reference:</strong><br>
                 • Wind: {weather['wind_speed']} km/h ({weather['wind_direction']}°)<br>
-                • BLH: {weather['boundary_layer_height']} m · Temp: {weather['temperature']} °C · RH: {weather['humidity']}%
+                • BLH: {weather['boundary_layer_height']} m{dq_note} · Temp: {weather['temperature']} °C · RH: {weather['humidity']}%
             </div>
             """, unsafe_allow_html=True)
         

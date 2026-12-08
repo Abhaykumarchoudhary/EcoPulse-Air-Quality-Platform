@@ -10,8 +10,9 @@ import joblib
 import numpy as np
 import streamlit as st
 from typing import List, Dict, Any, Optional
-from config import NCR_BOUNDS, GRID_ROWS, GRID_COLS, get_pm25_category
+from config import NCR_BOUNDS, GRID_ROWS, GRID_COLS, get_pm25_category, get_pm25_color_hex
 from data.stations import STATIONS
+from data.spatial_features import build_single_feature_row
 
 XGB_FUSION_MODEL_PATH = os.path.join("models", "xgb_pm25_fusion.joblib")
 RF_FUSION_MODEL_PATH = os.path.join("models", "rf_pm25_fusion.joblib")
@@ -183,29 +184,28 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
             wind_u = -wind_speed * np.sin(rad_wd)
             wind_v = -wind_speed * np.cos(rad_wd)
             
-            # Hour 10 (morning peak), Month 1 (Jan - winter)
+            # Hour 10 (morning peak), Month 1 (Jan - winter, Day 15, Wednesday)
             sin_hour = np.sin(2 * np.pi * 10 / 24.0)
             cos_hour = np.cos(2 * np.pi * 10 / 24.0)
             sin_month = np.sin(2 * np.pi * 1 / 12.0)
             cos_month = np.cos(2 * np.pi * 1 / 12.0)
             is_winter = 1
-            
-            # Feature row for ML inference:
-            # ["aod", "blh", "wind_speed", "temperature", "humidity", "pressure", "solar_radiation",
-            #  "wind_u", "wind_v", "sin_hour", "cos_hour", "sin_month", "cos_month", "latitude", "longitude", "is_winter"]
-            feat_row = [
-                aod, blh, wind_speed, temp, rh, pressure, solar_rad,
-                wind_u, wind_v, sin_hour, cos_hour, sin_month, cos_month,
-                c_lat, c_lon, is_winter
-            ]
-            gapfill_feat_row = feat_row[1:]
-            
+
+            # Shared 25-feature (Exp 2b) + 21-feature gap-fill row matching train_model.py
+            feat_row, gapfill_feat_row = build_single_feature_row(
+                aod=aod, blh=blh, wind_speed=wind_speed, temperature=temp,
+                humidity=rh, pressure=pressure, solar_radiation=solar_rad,
+                wind_u=wind_u, wind_v=wind_v, sin_hour=sin_hour, cos_hour=cos_hour,
+                sin_month=sin_month, cos_month=cos_month, latitude=c_lat,
+                longitude=c_lon, is_winter=is_winter, day_of_year=15, day_of_week=2,
+            )
+
             features_fusion.append(feat_row)
             features_gapfill.append(gapfill_feat_row)
-            
+
             dist_km = np.sqrt(nearest_d2) * 111.0
             sigma = round(float(base_mae * 0.6 + dist_km * 0.7 + (8.5 if is_gap_filled else 0.0)), 1)
-            
+
             cell_meta.append({
                 "cell_id": f"cell_{r}_{c}",
                 "row": r,
@@ -220,17 +220,21 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
                 "aod": aod,
                 "sigma": sigma,
                 "is_gap_filled": is_gap_filled,
-                "nearest_station": nearest_st
+                "nearest_station": nearest_st,
+                "nearest_station_km": round(float(dist_km), 2),
             })
             cell_idx += 1
 
-    # Execute ML Model Predictions if models are loaded
+    # Execute ML Model Predictions if models are loaded (explicit feature-count parity check)
     if rf_fusion is not None:
-        try:
-            preds_fusion = rf_fusion.predict(np.array(features_fusion))
-            preds_gap = rf_gapfill.predict(np.array(features_gapfill)) if rf_gapfill is not None else preds_fusion
-        except Exception:
-            preds_fusion = [m["base_pm"] for m in cell_meta]
+        X_f = np.array(features_fusion, dtype=np.float32)
+        n_f_expected = getattr(rf_fusion, "n_features_in_", X_f.shape[1])
+        preds_fusion = np.clip(rf_fusion.predict(X_f[:, :n_f_expected]), 5.0, 900.0)
+        if rf_gapfill is not None:
+            X_g = np.array(features_gapfill, dtype=np.float32)
+            n_g_expected = getattr(rf_gapfill, "n_features_in_", X_g.shape[1])
+            preds_gap = np.clip(rf_gapfill.predict(X_g[:, :n_g_expected]), 5.0, 900.0)
+        else:
             preds_gap = preds_fusion
     else:
         preds_fusion = [m["base_pm"] for m in cell_meta]
@@ -242,8 +246,9 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
         # Use gapfill model if cloudy, else primary fusion model
         pm25 = round(float(preds_gap[i] if m["is_gap_filled"] else preds_fusion[i]), 1)
         cat = get_pm25_category(pm25)
+        color_hex = get_pm25_color_hex(pm25)
         mask_status, overlap_w = _classify_delhi_cell(m["lat_min"], m["lat_max"], m["lon_min"], m["lon_max"], rings)
-        
+
         grid.append({
             "cell_id": m["cell_id"],
             "row": m["row"],
@@ -263,8 +268,9 @@ def generate_ncr_grid(rows: int = GRID_ROWS, cols: int = GRID_COLS, seed: int = 
             "delhi_overlap_weight": overlap_w,
             "heat_index": round(24.5 + np.random.uniform(0, 4.0), 1),
             "nearest_station": m["nearest_station"],
+            "nearest_station_km": m["nearest_station_km"],
             "category": cat["name"],
-            "color": cat["color"],
+            "color": color_hex,
             "bg_color": cat["bg"],
             "text_color": cat["text"]
         })

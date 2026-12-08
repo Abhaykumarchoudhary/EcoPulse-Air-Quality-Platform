@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>EcoPulse Technical Architecture &amp; Scientific Validation Report (V3.0)</title>
+<title>EcoPulse Technical Architecture &amp; Scientific Validation Report (v3.2-exp2b-physics)</title>
 <style>
   :root { --primary:#0f766e; --text:#0f172a; --muted:#475569; --border:#e2e8f0; --bg:#f8fafc; }
   * { box-sizing:border-box; }
@@ -27,7 +27,7 @@
 </head>
 <body>
 <div class="header">
-  <span class="badge">ECOPULSE-TECH-2026-V3.0 · LEAKAGE-FREE BENCHMARKS</span>
+  <span class="badge">ECOPULSE-TECH-2026-V3.2 · FROZEN EXP 2B RELEASE</span>
   <h1>EcoPulse: Satellite-Fused Air Quality &amp; Carbon Intelligence Platform</h1>
   <div class="meta">
     <strong>Engineering Team:</strong> Abhay Kumar Choudhary &amp; Research Team ·
@@ -45,71 +45,80 @@
   <li><strong>Evaluated ML vs. Experimental NWP Forecasts:</strong> Only <code>+1h..+24h</code> are trained and evaluated ML models; <code>+36h..+72h</code> are un-evaluated <strong>Experimental Extended NWP</strong> forecasts (80% CAMS+ERA5 + 20% +24h RF anchor).</li>
 </ul>
 
-<h2>2. Temporal Holdout Benchmark (2023–2025 → Jan 01 – Dec 03, 2026)</h2>
+<p><strong>Live 1 km Map Inference &amp; CPCB Color Calibration:</strong> Live rendering executes real-time Exp 2b inference fused with active ground-station residuals via Gaussian-IDW anchoring (<code>5.5 km</code> kernel; <code>MAE = 15.1 µg/m³</code>, <code>r = 0.724</code> across 37 live in-box monitors) and renders gapless continuous CPCB category colors across both cells and station pins.</p>
+
+<h2>2. Unseen Station Generalization, Shift Audit &amp; Model Selection (2023–2026)</h2>
+<p><strong>Unseen Station Generalization &amp; Spatial Limitations:</strong> Evaluation across <strong>19 monitoring stations</strong> introduced during 2026 revealed heterogeneous spatial generalization (3+3+13=19): <strong>Cohort A</strong> (3 multi-season sites: <code>NSUT Jaffarpur</code> R²=+0.589, <code>Talkatora Garden</code> +0.561, <code>JNU</code> +0.535) transferred cleanly; <strong>Cohort B</strong> (3 cleaner micro-environments: <code>Chhawla</code> Obs 39.3±49.4 R²=-0.302, <code>IGNOU</code> 46.2±47.9 -0.920, <code>Delhi Cantonment</code> 28.4±33.1 -3.813) exhibited substantial overestimation below ~40 km CAMS urban background; and <strong>Cohort C</strong> (13 late-commissioned Oct–Dec sites, 1,102–1,374h, e.g. <code>Ghoga</code> Obs 96.6±50.9 vs Pred 203.5±75.0, R²=-4.772) showed strong bias amplification from narrow observed variance overlapping 2026's clean autumn. Testing the 32 <strong>known</strong> stations on identical Oct 06–Dec 03 timestamps drops performance from <strong>R²=+0.531 (Bias -5.52, MAE 29.8)</strong> in Jan–Oct 06 to <strong>R²=-0.165 (Bias -55.74, MAE 76.1)</strong> (vs Cohort C Bias -82.59, MAE 88.7), confirming a primary seasonal/interannual shift alongside local suburban mismatch. Grid estimates should therefore be interpreted alongside station proximity and uncertainty. Meanwhile, <strong>AOD normalized by boundary-layer height showed a more consistent positive association with surface PM₂.₅ across the four years (r = +0.289 to +0.388)</strong> than raw AOD (-0.204 to +0.061), supporting its inclusion in promoted <strong>Exp 2b</strong> (25 features via <code>data/spatial_features.py</code>).</p>
+
+<h3>2.1 Model Selection (`2023–2024 → 2025` Validation) &amp; Frozen `2026` Holdout</h3>
 <table>
-  <thead><tr><th>Model Architecture</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE (µg/m³)</th><th style="text-align:right">MAE (µg/m³)</th><th>Role</th></tr></thead>
-  <tbody><tr><td><strong>Weather-only</strong></td><td class='num'>0.14</td><td class='num'>67.7</td><td class='num'>50.8</td><td>Baseline / Benchmark</td></tr>
-<tr><td><strong>AOD-only linear</strong></td><td class='num'>0.00</td><td class='num'>75.9</td><td class='num'>60.3</td><td>Baseline / Benchmark</td></tr>
-<tr><td><strong>Random Forest</strong></td><td class='num'>0.26</td><td class='num'>62.9</td><td class='num'>42.2</td><td>Baseline / Benchmark</td></tr>
-<tr><td><strong>XGBoost</strong></td><td class='num'>0.26</td><td class='num'>62.8</td><td class='num'>41.8</td><td><span class='tag-best'>🏆 Best</span></td></tr></tbody>
+  <thead><tr><th>Model / Evaluation Group</th><th style="text-align:right">2025 Val R²</th><th style="text-align:right">2026 Test R²</th><th style="text-align:right">RMSE (µg/m³)</th><th style="text-align:right">MAE (µg/m³)</th><th style="text-align:right">Mean Bias</th><th>Status</th></tr></thead>
+  <tbody><tr><td><strong>Weather-only / AOD-only (All 51)</strong></td><td class='num'>—</td><td class='num'>0.14 / 0.00</td><td class='num'>67.7 / 75.9</td><td class='num'>50.8 / 60.3</td><td class='num'>—</td><td>Ablation Baselines</td></tr>
+<tr><td><strong>Random Forest (25 feats, All 51)</strong></td><td class='num'>—</td><td class='num'>0.235</td><td class='num'>64.0</td><td class='num'>42.4</td><td class='num'>—</td><td>Tree Ensemble</td></tr>
+<tr><td><strong>Baseline XGB (16 feats, All 51)</strong></td><td class='num'>0.628</td><td class='num'>0.272</td><td class='num'>62.4</td><td class='num'>41.8</td><td class='num'>-21.87</td><td>Reference Baseline</td></tr>
+<tr><td><strong>Exp 2b Reg XGB (25 feats, All 51)</strong></td><td class='num'><strong>0.631</strong></td><td class='num'><strong>0.299</strong></td><td class='num'><strong>61.2</strong></td><td class='num'><strong>40.6</strong></td><td class='num'><strong>-19.16</strong></td><td><span class='tag-best'>🏆 Promoted Exp 2b</span></td></tr>
+<tr><td><strong>Exp 2b — 32 Known Stations (n=243,216)</strong></td><td class='num'>—</td><td class='num'><strong>0.392</strong></td><td class='num'><strong>58.0</strong></td><td class='num'><strong>38.0</strong></td><td class='num'><strong>-14.40</strong></td><td>Known-Site Subset</td></tr>
+<tr><td><strong>Exp 2b — 19 New 2026 Stations (n=53,739)</strong></td><td class='num'>—</td><td class='num'>-0.271</td><td class='num'>74.1</td><td class='num'>52.5</td><td class='num'>-40.73</td><td>Unseen Outer Sites</td></tr></tbody>
 </table>
 <div class="callout">
-  <strong>Why Temporal Holdout R² = 0.26:</strong> Coarse (~40 km) CAMS reanalysis AOD misses micro-scale traffic/industrial gradients (AOD-only linear R² = 0.00), and 2026 exhibited a baseline shift (residual mean -21.88 µg/m³, higher mean BLH 592.8 m, lower mean PM₂.₅).
+  <strong>2025 Validation Selection Audit:</strong> HistGBDT (LGBM-eq) scored 0.639 on 2025 Val (0.292 on 2026). Both <code>log1p</code> XGBoost (degrades 2025 Val 0.617 &amp; LOSO 0.611) and 2025 Bias Correction (worsens 2026 RMSE 61.2 → 62.4) were excluded. Coarse (~40 km) CAMS AOD and unseen cleaner 2026 stations drive the remaining temporal gap.
 </div>
 
-<h2>3. Spatial Generalization: All 10 Held-Out LOSO Stations (Separate from Temporal Holdout)</h2>
-<p>Models trained on the remaining 50 stations (2023–2026) evaluate spatial transferability across all historical hours of these <strong>10 held-out Delhi stations</strong> (mean LOSO <strong>R² = 0.637</strong>, mean <strong>MAE = 36.7 µg/m³</strong>):</p>
+<h2>3. Spatial Generalization (Apples-to-Apples 10-Station LOSO) &amp; Grid Proximity</h2>
+<p>Evaluated across identical folds: <strong>Exp 2b XGB (25 feats) achieves Mean LOSO R² = 0.703 (MAE = 34.1, RMSE = 55.2)</strong> vs <strong>Baseline XGB16 (R² = 0.620, MAE = 37.9, RMSE = 62.4)</strong> and Baseline RF16 (R² = 0.637, MAE = 36.7), improving on all 10/10 stations. <code>DEFAULT_GRID</code> holds <strong>2,025 total cells</strong> (45×45 domain): <strong>1,404 Delhi-intersecting 1 km cells</strong> (1,234 interior + 170 boundary) and <strong>621 outside-Delhi cells</strong> (1 km prediction spacing vs ~40 km AOD), with nearest-monitor distance <strong>median 2.49 km</strong> (p90 4.94 km, max 10.51 km; <strong>90.5% ≤ 5 km, 99.9% ≤ 10 km</strong>). <em>Scientific caution:</em> Strong LOSO transfer and station proximity do not confirm every unmonitored 1 km cell, and 90.6% marginal CQR masks 72.4% Severe coverage. Shared <code>spatial_features.py</code> proves preprocessing consistency rather than NRT-vs-reanalysis distributional equivalence (NRT-archive backtesting remains future work); live BLH &lt;25 m clipped to 25 m is logged as an operational DQ event, and release hashes live in <code>models/release_manifest_v3.2.json</code>.</p>
 <table>
-  <thead><tr><th style="text-align:right">#</th><th>Held-Out Station</th><th style="text-align:right">Obs (n)</th><th style="text-align:right">LOSO MAE (µg/m³)</th><th style="text-align:right">LOSO R²</th><th>Profile</th></tr></thead>
-  <tbody><tr><td class='num'>1</td><td><strong>Anand Vihar</strong></td><td class='num'>30,986</td><td class='num'>44.9</td><td class='num'>0.551</td><td><span class='tag-warn'>Worst Hotspot</span></td></tr>
-<tr><td class='num'>2</td><td><strong>Jahangirpuri</strong></td><td class='num'>32,458</td><td class='num'>39.9</td><td class='num'>0.648</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>3</td><td><strong>ITO</strong></td><td class='num'>32,175</td><td class='num'>31.1</td><td class='num'>0.642</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>4</td><td><strong>Wazirpur</strong></td><td class='num'>33,272</td><td class='num'>36.6</td><td class='num'>0.684</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>5</td><td><strong>Rohini</strong></td><td class='num'>33,503</td><td class='num'>36.6</td><td class='num'>0.666</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>6</td><td><strong>Dwarka Sec 8</strong></td><td class='num'>33,539</td><td class='num'>33.5</td><td class='num'>0.630</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>7</td><td><strong>Punjabi Bagh</strong></td><td class='num'>32,512</td><td class='num'>36.8</td><td class='num'>0.654</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>8</td><td><strong>R K Puram</strong></td><td class='num'>32,618</td><td class='num'>37.3</td><td class='num'>0.597</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>9</td><td><strong>Okhla Phase 2</strong></td><td class='num'>33,307</td><td class='num'>29.2</td><td class='num'>0.735</td><td>Delhi Benchmark</td></tr>
-<tr><td class='num'>10</td><td><strong>Bawana</strong></td><td class='num'>32,963</td><td class='num'>40.9</td><td class='num'>0.564</td><td>Delhi Benchmark</td></tr></tbody>
+  <thead><tr><th style="text-align:right">#</th><th>Held-Out Station</th><th style="text-align:right">Exp 2b MAE</th><th style="text-align:right">Exp 2b R²</th><th style="text-align:right">Base XGB16 R² (MAE)</th><th>Profile</th></tr></thead>
+  <tbody><tr><td class='num'>1</td><td><strong>Anand Vihar</strong></td><td class='num'>41.7</td><td class='num'><strong>0.627</strong></td><td class='num'>0.549 (45.1)</td><td>+0.078 R²</td></tr>
+<tr><td class='num'>2</td><td><strong>Jahangirpuri</strong></td><td class='num'>36.7</td><td class='num'><strong>0.720</strong></td><td class='num'>0.631 (41.3)</td><td>+0.089 R²</td></tr>
+<tr><td class='num'>3</td><td><strong>ITO</strong></td><td class='num'>29.5</td><td class='num'><strong>0.688</strong></td><td class='num'>0.626 (31.9)</td><td>+0.062 R²</td></tr>
+<tr><td class='num'>4</td><td><strong>Wazirpur</strong></td><td class='num'>34.0</td><td class='num'><strong>0.732</strong></td><td class='num'>0.668 (37.5)</td><td>+0.064 R²</td></tr>
+<tr><td class='num'>5</td><td><strong>Rohini</strong></td><td class='num'>33.7</td><td class='num'><strong>0.739</strong></td><td class='num'>0.675 (37.2)</td><td>+0.064 R²</td></tr>
+<tr><td class='num'>6</td><td><strong>Dwarka Sec 8</strong></td><td class='num'>30.1</td><td class='num'><strong>0.716</strong></td><td class='num'>0.612 (34.6)</td><td>+0.104 R²</td></tr>
+<tr><td class='num'>7</td><td><strong>Punjabi Bagh</strong></td><td class='num'>33.5</td><td class='num'><strong>0.745</strong></td><td class='num'>0.653 (38.3)</td><td>+0.092 R²</td></tr>
+<tr><td class='num'>8</td><td><strong>R K Puram</strong></td><td class='num'>32.9</td><td class='num'><strong>0.695</strong></td><td class='num'>0.614 (36.7)</td><td>+0.081 R²</td></tr>
+<tr><td class='num'>9</td><td><strong>Okhla Phase 2</strong></td><td class='num'>26.0</td><td class='num'><strong>0.788</strong></td><td class='num'>0.719 (29.3)</td><td>+0.069 R²</td></tr>
+<tr><td class='num'>10</td><td><strong>Bawana</strong></td><td class='num'>42.5</td><td class='num'><strong>0.576</strong></td><td class='num'>0.451 (47.3)</td><td><span class='tag-warn'>Highest MAE (+0.125 R²)</span></td></tr></tbody>
 </table>
 
-<h2>4. Explainability (TreeSHAP mean |SHAP|) &amp; Disjoint 2026 CQR Uncertainty</h2>
+<h2>4. Exploratory Explainability (400-Sample TreeSHAP) &amp; Disjoint 2026 CQR Uncertainty</h2>
+<p><em>Note:</em> TreeSHAP importances are computed on <strong>400 stratified 2026 test samples</strong> on promoted Exp 2b XGBoost as exploratory interpretability rather than across all 1.09M corpus rows.</p>
 <table>
   <thead><tr><th>Feature</th><th style="text-align:right">Mean |SHAP| (µg/m³)</th></tr></thead>
-  <tbody><tr><td><strong>Month (cos)</strong> (<code>cos_month</code>)</td><td class='num'>38.282</td></tr>
-<tr><td><strong>BLH</strong> (<code>blh</code>)</td><td class='num'>14.920</td></tr>
-<tr><td><strong>Winter</strong> (<code>is_winter</code>)</td><td class='num'>7.933</td></tr>
-<tr><td><strong>Hour (sin)</strong> (<code>sin_hour</code>)</td><td class='num'>7.655</td></tr>
-<tr><td><strong>AOD</strong> (<code>aod</code>)</td><td class='num'>7.495</td></tr>
-<tr><td><strong>Latitude</strong> (<code>latitude</code>)</td><td class='num'>6.189</td></tr></tbody>
+  <tbody><tr><td><strong>Month (cos)</strong> (<code>cos_month</code>)</td><td class='num'>27.344</td></tr>
+<tr><td><strong>Day of Year (cos)</strong> (<code>cos_doy</code>)</td><td class='num'>17.264</td></tr>
+<tr><td><strong>Winter</strong> (<code>is_winter</code>)</td><td class='num'>9.587</td></tr>
+<tr><td><strong>Hour (sin)</strong> (<code>sin_hour</code>)</td><td class='num'>7.530</td></tr>
+<tr><td><strong>Day of Year (sin)</strong> (<code>sin_doy</code>)</td><td class='num'>6.480</td></tr>
+<tr><td><strong>AOD / BLH</strong> (<code>aod_div_blh</code>)</td><td class='num'>6.254</td></tr></tbody>
 </table>
-<p><strong>Non-Overlapping 2026 CQR Partitioning (296,955 total rows):</strong> Using a single random permutation, <code>n_cal=5,000</code> calibration rows fit <code>q_adj = ±32.7 µg/m³</code> and a mutually exclusive, strictly non-overlapping <code>n_eval=20,000</code> evaluation partition tests empirical coverage (remaining 271,955 rows stay uncalibrated). Raw 90% coverage <code>55.6%</code> → calibrated coverage <strong>90.7%</strong> (average full interval width <strong>163.2 µg/m³</strong>).</p>
+<p><strong>Non-Overlapping 2026 CQR Partitioning &amp; Honest Limitations (296,955 total rows):</strong> Using disjoint splits, <code>n_cal=5,000</code> fits <code>q_adj = ±33.6 µg/m³</code> and <code>n_eval=20,000</code> tests empirical coverage. Raw 90% coverage <code>56.1%</code> → marginal calibrated coverage <strong>90.6%</strong>, at a wide average interval width of <strong>164.8 µg/m³</strong> and lower tail coverage in Winter (<strong>81.5%</strong>) and Severe &gt;250 µg/m³ episodes (<strong>72.4%</strong>).</p>
 <table>
   <thead><tr><th>Stratum (Season / PM₂.₅ Band)</th><th style="text-align:right">Eval Samples</th><th style="text-align:right">Empirical Coverage</th><th style="text-align:right">Avg Width (µg/m³)</th></tr></thead>
-  <tbody><tr><td>Winter (Nov-Feb)</td><td class='num'>5,584</td><td class='num'>81.1%</td><td class='num'>253.3</td></tr>
-<tr><td>Summer (Mar-Jun)</td><td class='num'>7,239</td><td class='num'>94.4%</td><td class='num'>137.2</td></tr>
-<tr><td>Monsoon (Jul-Sep)</td><td class='num'>4,919</td><td class='num'>96.6%</td><td class='num'>88.0</td></tr>
-<tr><td>Post-Monsoon (Oct)</td><td class='num'>2,258</td><td class='num'>90.2%</td><td class='num'>187.7</td></tr>
-<tr><td>Good / Sat (&lt;=60)</td><td class='num'>10,441</td><td class='num'>94.6%</td><td class='num'>121.0</td></tr>
-<tr><td>Mod / Poor (61-120)</td><td class='num'>5,349</td><td class='num'>88.2%</td><td class='num'>177.9</td></tr>
-<tr><td>Very Poor (121-250)</td><td class='num'>3,490</td><td class='num'>85.7%</td><td class='num'>241.7</td></tr>
-<tr><td>Severe (&gt;250)</td><td class='num'>720</td><td class='num'>77.2%</td><td class='num'>286.2</td></tr></tbody>
+  <tbody><tr><td>Winter (Nov-Feb)</td><td class='num'>5,584</td><td class='num'>81.5%</td><td class='num'>253.6</td></tr>
+<tr><td>Summer (Mar-Jun)</td><td class='num'>7,239</td><td class='num'>94.9%</td><td class='num'>148.5</td></tr>
+<tr><td>Monsoon (Jul-Sep)</td><td class='num'>4,919</td><td class='num'>97.0%</td><td class='num'>88.6</td></tr>
+<tr><td>Post-Monsoon (Oct)</td><td class='num'>2,258</td><td class='num'>85.4%</td><td class='num'>163.1</td></tr>
+<tr><td>Good / Sat (&lt;=60)</td><td class='num'>10,441</td><td class='num'>94.4%</td><td class='num'>123.3</td></tr>
+<tr><td>Mod / Poor (61-120)</td><td class='num'>5,349</td><td class='num'>88.9%</td><td class='num'>177.6</td></tr>
+<tr><td>Very Poor (121-250)</td><td class='num'>3,490</td><td class='num'>85.8%</td><td class='num'>243.9</td></tr>
+<tr><td>Severe (&gt;250)</td><td class='num'>720</td><td class='num'>72.4%</td><td class='num'>287.4</td></tr></tbody>
 </table>
 
-<h2>5. Evaluated ML Forecasts (+1h..+24h) vs. Experimental NWP (+36h..+72h)</h2>
-<h3>Part A — Evaluated Trained ML Models (+1h to +24h)</h3>
+<h2>5. Evaluated ML Forecasts vs. Persistence Baseline (+1h..+24h) &amp; Neighbor-Audited Anomalies</h2>
+<h3>Part A — Evaluated Trained ML Models (+1h to +24h, Unchanged) vs. Naive Persistence PM₂.₅(t+h) = PM₂.₅(t)</h3>
 <table>
-  <thead><tr><th>Horizon</th><th style="text-align:right">R²</th><th style="text-align:right">RMSE</th><th style="text-align:right">MAE</th><th style="text-align:right">±σ</th><th style="text-align:right">Test Obs</th><th>Status</th></tr></thead>
-  <tbody><tr><td><strong>+1h</strong></td><td class='num'>0.911</td><td class='num'>21.7</td><td class='num'>12.3</td><td class='num'>±4.8</td><td class='num'>290,989</td><td>Evaluated ML Forecast</td></tr>
-<tr><td><strong>+3h</strong></td><td class='num'>0.779</td><td class='num'>34.0</td><td class='num'>20.8</td><td class='num'>±10.2</td><td class='num'>281,722</td><td>Evaluated ML Forecast</td></tr>
-<tr><td><strong>+6h</strong></td><td class='num'>0.683</td><td class='num'>40.9</td><td class='num'>26.0</td><td class='num'>±15.2</td><td class='num'>269,993</td><td>Evaluated ML Forecast</td></tr>
-<tr><td><strong>+12h</strong></td><td class='num'>0.630</td><td class='num'>44.2</td><td class='num'>28.8</td><td class='num'>±16.1</td><td class='num'>250,933</td><td>Evaluated ML Forecast</td></tr>
-<tr><td><strong>+24h</strong></td><td class='num'>0.594</td><td class='num'>46.3</td><td class='num'>30.4</td><td class='num'>±18.7</td><td class='num'>222,541</td><td>Evaluated ML Forecast</td></tr></tbody>
+  <thead><tr><th>Horizon</th><th style="text-align:right">ML R²</th><th style="text-align:right">Persist R²</th><th style="text-align:right">ML RMSE / MAE</th><th style="text-align:right">Persist RMSE / MAE</th><th>Skill Gain vs Persistence</th><th style="text-align:right">Test Obs</th></tr></thead>
+  <tbody><tr><td><strong>+1h</strong></td><td class='num'>0.911</td><td class='num'>0.888</td><td class='num'>21.7 / 12.3</td><td class='num'>24.3 / 13.6</td><td>+0.023 R² (-9.0% MAE)</td><td class='num'>290,989</td></tr>
+<tr><td><strong>+3h</strong></td><td class='num'>0.779</td><td class='num'>0.629</td><td class='num'>34.0 / 20.8</td><td class='num'>44.1 / 26.2</td><td><strong>+0.150 R² (-20.4% MAE)</strong></td><td class='num'>281,722</td></tr>
+<tr><td><strong>+6h</strong></td><td class='num'>0.683</td><td class='num'>0.338</td><td class='num'>40.9 / 26.0</td><td class='num'>59.0 / 36.7</td><td><strong>+0.345 R² (-29.2% MAE)</strong></td><td class='num'>269,993</td></tr>
+<tr><td><strong>+12h</strong></td><td class='num'>0.630</td><td class='num'>0.146</td><td class='num'>44.2 / 28.8</td><td class='num'>67.2 / 44.2</td><td><strong>+0.484 R² (-34.9% MAE)</strong></td><td class='num'>250,933</td></tr>
+<tr><td><strong>+24h</strong></td><td class='num'>0.594</td><td class='num'>0.488</td><td class='num'>46.3 / 30.4</td><td class='num'>52.0 / 32.4</td><td>+0.106 R² (-6.2% MAE)</td><td class='num'>222,541</td></tr></tbody>
 </table>
-<h3>Part B — Experimental Extended NWP Forecast (+36h to +72h — Un-Evaluated)</h3>
+<h3>Part B — Experimental Extended NWP (+36h to +72h) &amp; Neighbor-Audited Anomalies</h3>
 <table>
-  <thead><tr><th>Horizons</th><th>Status</th><th>Formulation</th></tr></thead>
-  <tbody><tr><td><strong>+36h..+72h</strong></td><td><span class='tag-warn'>Experimental NWP (Un-evaluated)</span></td><td>80% Open-Meteo CAMS+ERA5 NWP + 20% +24h RF anchor & downwind plume advection (labeled ⚠ EXPERIMENTAL NWP in UI).</td></tr></tbody>
+  <thead><tr><th>Component</th><th>Status</th><th>Scientific Clarification</th></tr></thead>
+  <tbody><tr><td><strong>+36h..+72h Extended NWP</strong></td><td><span class='tag-warn'>Experimental (Un-evaluated)</span></td><td>80% Open-Meteo CAMS+ERA5 NWP + 20% +24h RF anchor &amp; downwind advection (no holdout metrics).</td></tr>
+  <tr><td><strong>Anomaly Audit (ITO 2026-03-26)</strong></td><td><span class='tag-warn'>Unverified Local Spike (13.8σ)</span></td><td>ITO read 897.5 / 898 µg/m³ vs Exp 2b expected 112 (residual +786, z = 13.8σ) for 14 nocturnal hours while Major Dhyan Chand Stadium (1.8 km) read 47 µg/m³ and 35-station median was 85.5 µg/m³ — classified as candidate micro-plume or sensor drift, not regional haze.</td></tr></tbody>
 </table>
 
 <h2>6. Carbon Intelligence Scope (Climate TRACE v5.11.0 · NCT Delhi IND.25_1)</h2>

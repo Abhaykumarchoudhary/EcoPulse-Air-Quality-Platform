@@ -1,5 +1,5 @@
 {
-  "pipeline_version": "v3.1-leakage-free",
+  "pipeline_version": "v3.2-exp2b-physics",
   "model_comparison": [
     {
       "name": "Weather-only",
@@ -17,16 +17,16 @@
     },
     {
       "name": "Random Forest",
-      "r2": 0.26,
-      "rmse": 62.9,
-      "mae": 42.2,
+      "r2": 0.23,
+      "rmse": 64.0,
+      "mae": 42.4,
       "is_best": false
     },
     {
       "name": "XGBoost",
-      "r2": 0.26,
-      "rmse": 62.8,
-      "mae": 41.8,
+      "r2": 0.3,
+      "rmse": 61.2,
+      "mae": 40.6,
       "is_best": true
     }
   ],
@@ -34,175 +34,266 @@
   "loso_errors": [
     {
       "station": "Anand Vihar",
-      "mae": 44.9,
-      "r2": 0.551,
-      "is_worst": true,
-      "color": "#f59e0b"
+      "mae": 41.7,
+      "rmse": 66.8,
+      "r2": 0.627,
+      "baseline_xgb16_r2": 0.549,
+      "baseline_xgb16_mae": 45.1,
+      "is_worst": false,
+      "color": "#0f766e"
     },
     {
       "station": "Jahangirpuri",
-      "mae": 39.9,
-      "r2": 0.648,
+      "mae": 36.7,
+      "rmse": 57.3,
+      "r2": 0.72,
+      "baseline_xgb16_r2": 0.631,
+      "baseline_xgb16_mae": 41.3,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "ITO",
-      "mae": 31.1,
-      "r2": 0.642,
+      "mae": 29.5,
+      "rmse": 50.6,
+      "r2": 0.688,
+      "baseline_xgb16_r2": 0.626,
+      "baseline_xgb16_mae": 31.9,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Wazirpur",
-      "mae": 36.6,
-      "r2": 0.684,
+      "mae": 34.0,
+      "rmse": 55.8,
+      "r2": 0.732,
+      "baseline_xgb16_r2": 0.668,
+      "baseline_xgb16_mae": 37.5,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Rohini",
-      "mae": 36.6,
-      "r2": 0.666,
+      "mae": 33.7,
+      "rmse": 54.6,
+      "r2": 0.739,
+      "baseline_xgb16_r2": 0.675,
+      "baseline_xgb16_mae": 37.2,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Dwarka Sec 8",
-      "mae": 33.5,
-      "r2": 0.63,
+      "mae": 30.1,
+      "rmse": 50.2,
+      "r2": 0.716,
+      "baseline_xgb16_r2": 0.612,
+      "baseline_xgb16_mae": 34.6,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Punjabi Bagh",
-      "mae": 36.8,
-      "r2": 0.654,
+      "mae": 33.5,
+      "rmse": 52.1,
+      "r2": 0.745,
+      "baseline_xgb16_r2": 0.653,
+      "baseline_xgb16_mae": 38.3,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "R K Puram",
-      "mae": 37.3,
-      "r2": 0.597,
+      "mae": 32.9,
+      "rmse": 54.1,
+      "r2": 0.695,
+      "baseline_xgb16_r2": 0.614,
+      "baseline_xgb16_mae": 36.7,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Okhla Phase 2",
-      "mae": 29.2,
-      "r2": 0.735,
+      "mae": 26.0,
+      "rmse": 42.6,
+      "r2": 0.788,
+      "baseline_xgb16_r2": 0.719,
+      "baseline_xgb16_mae": 29.3,
       "is_worst": false,
       "color": "#0f766e"
     },
     {
       "station": "Bawana",
-      "mae": 40.9,
-      "r2": 0.564,
-      "is_worst": false,
-      "color": "#0f766e"
+      "mae": 42.5,
+      "rmse": 68.0,
+      "r2": 0.576,
+      "baseline_xgb16_r2": 0.451,
+      "baseline_xgb16_mae": 47.3,
+      "is_worst": true,
+      "color": "#f59e0b"
     }
   ],
-  "loso_scope": "10 held-out Delhi benchmark stations (GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
+  "loso_comparison": {
+    "exp2b_xgb_25_r2": 0.703,
+    "exp2b_xgb_25_mae": 34.1,
+    "exp2b_xgb_25_rmse": 55.2,
+    "baseline_xgb_16_r2": 0.62,
+    "baseline_xgb_16_mae": 37.9,
+    "baseline_xgb_16_rmse": 62.4,
+    "baseline_rf_16_r2": 0.637,
+    "baseline_rf_16_mae": 36.7
+  },
+  "loso_scope": "10 held-out Delhi benchmark stations (apples-to-apples GroupKFold spatial evaluation across 2023-2026; separate from chronological holdout)",
+  "known_vs_new_stations": {
+    "all_51": {
+      "n": 296955,
+      "r2": 0.299,
+      "rmse": 61.2,
+      "mae": 40.6,
+      "mean_bias": -19.16,
+      "observed_mean": 81.24
+    },
+    "known_32": {
+      "n": 243216,
+      "r2": 0.392,
+      "rmse": 58.0,
+      "mae": 38.0,
+      "mean_bias": -14.4,
+      "observed_mean": 83.99
+    },
+    "new_19": {
+      "n": 53739,
+      "r2": -0.271,
+      "rmse": 74.1,
+      "mae": 52.5,
+      "mean_bias": -40.73,
+      "observed_mean": 68.8
+    }
+  },
+  "validation_2025": {
+    "baseline_xgb_16": {
+      "r2": 0.628,
+      "rmse": 57.87,
+      "mae": 36.19,
+      "bias": -1.31
+    },
+    "exp2b_xgb_25": {
+      "r2": 0.631,
+      "rmse": 57.62,
+      "mae": 35.62,
+      "bias": -0.28
+    }
+  },
+  "grid_proximity": {
+    "n_total_grid_cells": 2025,
+    "n_delhi_cells": 1404,
+    "n_outside_delhi_cells": 621,
+    "min_km": 0.02,
+    "median_km": 2.49,
+    "p90_km": 4.94,
+    "max_km": 10.51,
+    "pct_within_5km": 90.5,
+    "pct_within_10km": 99.9
+  },
   "shap_importance": [
     {
       "feature": "Month (cos)",
-      "importance": 38.282,
+      "importance": 27.344,
       "color": "#64748b",
       "description": "cos_month"
     },
     {
-      "feature": "BLH",
-      "importance": 14.92,
+      "feature": "Day of Year (cos)",
+      "importance": 17.264,
       "color": "#64748b",
-      "description": "blh"
+      "description": "cos_doy"
     },
     {
       "feature": "Winter",
-      "importance": 7.933,
+      "importance": 9.587,
       "color": "#64748b",
       "description": "is_winter"
     },
     {
       "feature": "Hour (sin)",
-      "importance": 7.655,
+      "importance": 7.53,
       "color": "#64748b",
       "description": "sin_hour"
     },
     {
-      "feature": "AOD",
-      "importance": 7.495,
-      "color": "#0f766e",
-      "description": "aod"
+      "feature": "Day of Year (sin)",
+      "importance": 6.48,
+      "color": "#64748b",
+      "description": "sin_doy"
     },
     {
-      "feature": "Latitude",
-      "importance": 6.189,
+      "feature": "AOD / BLH",
+      "importance": 6.254,
       "color": "#64748b",
-      "description": "latitude"
+      "description": "aod_div_blh"
     }
   ],
   "uncertainty": {
     "nominal_coverage": 0.9,
-    "coverage_90": 0.907,
-    "raw_coverage_90": 0.556,
-    "conformal_q_adj": 32.7,
-    "avg_width": 163.2,
+    "coverage_90": 0.906,
+    "raw_coverage_90": 0.561,
+    "conformal_q_adj": 33.57,
+    "avg_width": 164.8,
     "n_cal": 5000,
     "n_eval": 20000,
     "stratified_seasons": [
       {
         "stratum": "Winter (Nov-Feb)",
         "n": 5584,
-        "coverage": 0.811,
-        "avg_width": 253.3
+        "coverage": 0.815,
+        "avg_width": 253.6
       },
       {
         "stratum": "Summer (Mar-Jun)",
         "n": 7239,
-        "coverage": 0.944,
-        "avg_width": 137.2
+        "coverage": 0.949,
+        "avg_width": 148.5
       },
       {
         "stratum": "Monsoon (Jul-Sep)",
         "n": 4919,
-        "coverage": 0.966,
-        "avg_width": 88.0
+        "coverage": 0.97,
+        "avg_width": 88.6
       },
       {
         "stratum": "Post-Monsoon (Oct)",
         "n": 2258,
-        "coverage": 0.902,
-        "avg_width": 187.7
+        "coverage": 0.854,
+        "avg_width": 163.1
       }
     ],
     "stratified_bands": [
       {
         "stratum": "Good / Sat (<=60)",
         "n": 10441,
-        "coverage": 0.946,
-        "avg_width": 121.0
+        "coverage": 0.944,
+        "avg_width": 123.3
       },
       {
         "stratum": "Mod / Poor (61-120)",
         "n": 5349,
-        "coverage": 0.882,
-        "avg_width": 177.9
+        "coverage": 0.889,
+        "avg_width": 177.6
       },
       {
         "stratum": "Very Poor (121-250)",
         "n": 3490,
-        "coverage": 0.857,
-        "avg_width": 241.7
+        "coverage": 0.858,
+        "avg_width": 243.9
       },
       {
         "stratum": "Severe (>250)",
         "n": 720,
-        "coverage": 0.772,
-        "avg_width": 286.2
+        "coverage": 0.724,
+        "avg_width": 287.4
       }
     ],
-    "method": "Conformalized Quantile Forest (CQR: n_cal=5,000, widening adj \u00b132.7 \u00b5g/m\u00b3, avg full width 163.2 \u00b5g/m\u00b3)"
+    "method": "Conformalized Quantile Forest (CQR: n_cal=5,000, widening adj \u00b133.6 \u00b5g/m\u00b3, avg full width 164.8 \u00b5g/m\u00b3)"
   },
   "n_samples": 1094930,
   "n_stations": 51,
@@ -228,7 +319,16 @@
     "cos_month",
     "latitude",
     "longitude",
-    "is_winter"
+    "is_winter",
+    "aod_div_blh",
+    "aod_x_blh",
+    "ventilation_idx",
+    "rh_x_temp",
+    "aod_x_rh",
+    "sin_doy",
+    "cos_doy",
+    "day_of_week",
+    "dist_center_km"
   ],
   "gapfill_feature_names": [
     "blh",
@@ -245,10 +345,26 @@
     "cos_month",
     "latitude",
     "longitude",
-    "is_winter"
+    "is_winter",
+    "ventilation_idx",
+    "rh_x_temp",
+    "sin_doy",
+    "cos_doy",
+    "day_of_week",
+    "dist_center_km"
   ],
-  "residual_mean": -21.88,
-  "residual_std": 58.88,
+  "residual_mean": -19.16,
+  "residual_std": 58.16,
+  "temporal_shift_audit": {
+    "train_pm25_mean": 104.37,
+    "test_pm25_mean": 81.24,
+    "pm25_shift": -23.14,
+    "train_blh_mean": 529.3,
+    "test_blh_mean": 582.1,
+    "train_aod_mean": 0.614,
+    "test_aod_mean": 0.659,
+    "explanation": "2026 test PM2.5 averaged 81.24 vs 104.37 \u00b5g/m\u00b3 in 2023-2025 (shift -23.14 \u00b5g/m\u00b3; higher mean BLH 582 vs 529 m), explaining why the non-lagged estimator systematically over-predicts 2026."
+  },
   "forecast": {
     "horizons": {
       "+1h": {
@@ -256,35 +372,65 @@
         "rmse": 21.7,
         "mae": 12.3,
         "avg_uncertainty": 4.8,
-        "n_test": 290989
+        "n_test": 290989,
+        "persist_r2": 0.888,
+        "persist_rmse": 24.3,
+        "persist_mae": 13.6,
+        "skill_r2_gain": 0.023,
+        "skill_mae_pct": 9.0,
+        "skill_rmse_pct": 10.7
       },
       "+3h": {
         "r2": 0.779,
         "rmse": 34.0,
         "mae": 20.8,
         "avg_uncertainty": 10.2,
-        "n_test": 281722
+        "n_test": 281722,
+        "persist_r2": 0.629,
+        "persist_rmse": 44.1,
+        "persist_mae": 26.2,
+        "skill_r2_gain": 0.15,
+        "skill_mae_pct": 20.4,
+        "skill_rmse_pct": 22.9
       },
       "+6h": {
         "r2": 0.683,
         "rmse": 40.9,
         "mae": 26.0,
         "avg_uncertainty": 15.2,
-        "n_test": 269993
+        "n_test": 269993,
+        "persist_r2": 0.338,
+        "persist_rmse": 59.0,
+        "persist_mae": 36.7,
+        "skill_r2_gain": 0.345,
+        "skill_mae_pct": 29.2,
+        "skill_rmse_pct": 30.8
       },
       "+12h": {
         "r2": 0.63,
         "rmse": 44.2,
         "mae": 28.8,
         "avg_uncertainty": 16.1,
-        "n_test": 250933
+        "n_test": 250933,
+        "persist_r2": 0.146,
+        "persist_rmse": 67.2,
+        "persist_mae": 44.2,
+        "skill_r2_gain": 0.484,
+        "skill_mae_pct": 34.9,
+        "skill_rmse_pct": 34.2
       },
       "+24h": {
         "r2": 0.594,
         "rmse": 46.3,
         "mae": 30.4,
         "avg_uncertainty": 18.7,
-        "n_test": 222541
+        "n_test": 222541,
+        "persist_r2": 0.488,
+        "persist_rmse": 52.0,
+        "persist_mae": 32.4,
+        "skill_r2_gain": 0.106,
+        "skill_mae_pct": 6.2,
+        "skill_rmse_pct": 10.9
       }
     },
     "features": [
@@ -316,7 +462,8 @@
     "target_mode": "delta",
     "method": "Random Forest residual-delta with strict time-aligned lags (t..t-24h) across 51 stations"
   },
-  "shap_method": "TreeSHAP (mean |SHAP|)",
+  "shap_method": "TreeSHAP (mean |SHAP| on 400 test samples \u2014 exploratory)",
+  "shap_scope": "400 stratified 2026 test samples (exploratory interpretability, not full 1.09M corpus)",
   "station_catalog": [
     {
       "site_key": "site_5024",

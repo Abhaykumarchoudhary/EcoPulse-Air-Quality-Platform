@@ -76,23 +76,38 @@ def render_forecast_view():
     with col_anom:
         header_html = """<div class="content-box-card" style="margin-bottom: 12px;">
 <div class="card-header-row" style="margin-bottom: 4px;">
-<div class="card-title-text">Anomaly days <span class="help-circle-btn" title="Anomaly table: Days when the actual value differed from the model's expectation by more than 3 standard deviations.">?</span></div>
-<div class="card-actions-row"><span class="pill-btn-small">CSV</span></div>
+<div class="card-title-text">Anomaly days <span class="help-circle-btn" title="Top 2026 statistical residuals (>2.5σ above XGBoost baseline), cross-checked against concurrent nearby monitors to separate multi-station haze events from isolated station/sensor spikes.">?</span></div>
+<div class="card-actions-row"><span class="pill-btn-small">Neighbor Audited</span></div>
 </div>
-<div style="font-size: 11.5px; color: #64748b; margin-top: -6px; margin-bottom: 10px;">Days when the actual value differed from the model's expectation by more than 3 standard deviations.</div>
+<div style="font-size: 11px; color: #64748b; margin-top: -6px; margin-bottom: 8px;">Candidate statistical spikes (&gt;2.5σ residual) cross-checked against concurrent Delhi monitors (regional haze vs isolated/sensor excursion).</div>
 <div style="font-size: 11px; font-weight: 700; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; display: flex; justify-content: space-between;">
-<span>Date</span><span>Observed</span><span>Expected</span><span>σ</span>
+<span>Date · Station</span><span>Observed</span><span>Expected</span><span>σ</span>
 </div>"""
         st.markdown(header_html, unsafe_allow_html=True)
 
         for anom in ANOMALY_DAYS:
             sigma_style = "font-weight: 800; color: #dc2626;" if anom["is_severe"] else "color: #334155;"
-            row_html = f"""<div style="display: flex; justify-content: space-between; align-items: center; padding: 5px 0; font-size: 12.5px; border-bottom: 1px solid #f1f5f9; color: #1e293b;">
-<span style="font-weight: 500;">{anom['date_str']}</span>
+            st_list = anom.get("flagged_stations", [])
+            st_label = f" · {st_list[0]}" if st_list else ""
+            nc = anom.get("neighbor_check") or {}
+            nc_html = ""
+            if nc:
+                corrob = nc.get("corroborated_nearby", False)
+                badge_bg = "#fef2f2" if not corrob else "#f0fdf4"
+                badge_fg = "#991b1b" if not corrob else "#166534"
+                badge_txt = "Multi-station" if corrob else "Unverified local/sensor"
+                nc_html = (
+                    f"<div style='font-size: 10px; color: #64748b; padding-bottom: 5px; border-bottom: 1px solid #f1f5f9;'>"
+                    f"<span style='background:{badge_bg}; color:{badge_fg}; padding:1px 5px; border-radius:4px; font-weight:600;'>{badge_txt}</span> "
+                    f"Nearest ({nc.get('nearest_station','')}, {nc.get('nearest_dist_km',0):.1f} km): {nc.get('nearest_pm25',0):.0f} · City med: {nc.get('city_median_pm25',0):.0f} µg/m³"
+                    f"</div>"
+                )
+            row_html = f"""<div style="display: flex; justify-content: space-between; align-items: center; padding: 5px 0 {'2px' if nc else '5px'} 0; font-size: 12px; {'border-bottom: 1px solid #f1f5f9;' if not nc else ''} color: #1e293b;">
+<span style="font-weight: 500;">{anom['date_str']}{st_label}</span>
 <span>{anom['observed']}</span>
 <span>{anom['expected']}</span>
-<span style="{sigma_style}">{anom['sigma']}</span>
-</div>"""
+<span style="{sigma_style}">{anom['sigma']}σ</span>
+</div>{nc_html}"""
             st.markdown(row_html, unsafe_allow_html=True)
 
         st.markdown("</div>", unsafe_allow_html=True)
@@ -138,14 +153,14 @@ def render_forecast_view():
         <div class="content-box-card" style="margin-top: 14px; padding: 16px;">
             <div class="card-header-row" style="margin-bottom: 6px;">
                 <div class="card-title-text">
-                    Hourly PM₂.₅ forecast (+1h to +24h) <span class="help-circle-btn" title="Live multi-horizon predictions with 90% tree-ensemble uncertainty intervals. Trained on Jan-Sep lags and meteorology with zero future leakage.">?</span>
+                    Hourly PM₂.₅ forecast (+1h to +24h) <span class="help-circle-btn" title="Evaluated residual-delta RF models (+1h..+24h) trained on 2023–2025 lags and meteorology and tested chronologically on 2026 with zero future leakage.">?</span>
                 </div>
                 <div class="card-actions-row">
                     <span class="pill-btn-small">Baseline: {cur_pm:.0f} µg/m³</span>
                 </div>
             </div>
             <div style="font-size: 11.5px; color: #64748b; margin-bottom: 12px;">
-                Predicted concentration, 90% prediction interval, and held-out winter test accuracy (R² / MAE) using lag features (t, t-1, t-3, t-6, t-12, t-24h).
+                Predicted concentration, 90% tree-ensemble interval, and 2026 chronological test accuracy (R² / MAE) using strict past lags (t, t-1, t-3, t-6, t-12, t-24h). Beats naive persistence across all horizons (+0.15 to +0.48 R² at +3h..+12h).
             </div>
         </div>
         """, unsafe_allow_html=True)

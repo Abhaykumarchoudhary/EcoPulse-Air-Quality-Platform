@@ -2,121 +2,221 @@
   {
     "date_str": "26 Mar",
     "full_date": "2026-03-26",
-    "observed": 897,
-    "expected": 114,
-    "sigma": 13.7,
+    "observed": 898,
+    "expected": 112,
+    "sigma": 13.8,
     "is_severe": true,
     "flagged_stations": [
       "ITO"
     ],
-    "reason": "Very low wind speed (2.5 km/h) limiting horizontal dispersion; Shallow boundary layer (28 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Very low wind speed (2.5 km/h) limiting horizontal dispersion; Shallow boundary layer (28 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event",
+    "neighbor_check": {
+      "timestamp": "2026-03-26 03:00",
+      "n_other_stations": 35,
+      "city_median_pm25": 85.5,
+      "nearest_station": "Major Dhyan Chand Stadium",
+      "nearest_dist_km": 1.82,
+      "nearest_pm25": 47.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Major Dhyan Chand Stadium at 1.8 km read 47 \u00b5g/m\u00b3; city median 86 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   },
   {
     "date_str": "17 Nov",
     "full_date": "2026-11-17",
     "observed": 866,
-    "expected": 88,
-    "sigma": 13.6,
+    "expected": 100,
+    "sigma": 13.5,
     "is_severe": true,
     "flagged_stations": [
       "Uttam Nagar"
     ],
-    "reason": "Weak wind (4.9 km/h) reducing pollutant dispersion; Shallow boundary layer (59 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
+    "reason": "Weak wind (5.0 km/h) reducing pollutant dispersion; October-November: post-harvest stubble burning season; Extreme deviation suggests unmodeled point-source emission event",
+    "neighbor_check": {
+      "timestamp": "2026-11-17 15:00",
+      "n_other_stations": 50,
+      "city_median_pm25": 47.6,
+      "nearest_station": "NSIT Dwarka",
+      "nearest_dist_km": 2.86,
+      "nearest_pm25": 74.5,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (NSIT Dwarka at 2.9 km read 75 \u00b5g/m\u00b3; city median 48 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   },
   {
     "date_str": "25 Mar",
     "full_date": "2026-03-25",
     "observed": 796,
-    "expected": 101,
-    "sigma": 12.2,
+    "expected": 97,
+    "sigma": 12.4,
     "is_severe": true,
     "flagged_stations": [
       "ITO"
     ],
-    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (25 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
-  },
-  {
-    "date_str": "19 Jan",
-    "full_date": "2026-01-19",
-    "observed": 789,
-    "expected": 130,
-    "sigma": 11.6,
-    "is_severe": true,
-    "flagged_stations": [
-      "DTU"
-    ],
-    "reason": "Weak wind (7.0 km/h) reducing pollutant dispersion; Shallow boundary layer (86 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth"
-  },
-  {
-    "date_str": "15 May",
-    "full_date": "2026-05-15",
-    "observed": 766,
-    "expected": 116,
-    "sigma": 11.4,
-    "is_severe": true,
-    "flagged_stations": [
-      "NSIT Dwarka"
-    ],
-    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (178 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (25 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event",
+    "neighbor_check": {
+      "timestamp": "2026-03-25 23:00",
+      "n_other_stations": 35,
+      "city_median_pm25": 90.0,
+      "nearest_station": "Major Dhyan Chand Stadium",
+      "nearest_dist_km": 1.82,
+      "nearest_pm25": 64.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Major Dhyan Chand Stadium at 1.8 km read 64 \u00b5g/m\u00b3; city median 90 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   },
   {
     "date_str": "09 Nov",
     "full_date": "2026-11-09",
-    "observed": 884,
-    "expected": 236,
-    "sigma": 11.4,
+    "observed": 896,
+    "expected": 216,
+    "sigma": 12.0,
     "is_severe": true,
     "flagged_stations": [
-      "Shadipur"
+      "Aya Nagar"
     ],
-    "reason": "Very low wind speed (0.3 km/h) limiting horizontal dispersion; Shallow boundary layer (65 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
-  },
-  {
-    "date_str": "18 Jan",
-    "full_date": "2026-01-18",
-    "observed": 781,
-    "expected": 137,
-    "sigma": 11.3,
-    "is_severe": true,
-    "flagged_stations": [
-      "DTU"
-    ],
-    "reason": "Weak wind (6.4 km/h) reducing pollutant dispersion; Shallow boundary layer (74 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth"
+    "reason": "Weak wind (5.6 km/h) reducing pollutant dispersion; Shallow boundary layer (77 m) trapping pollutants near surface; October-November: post-harvest stubble burning season",
+    "neighbor_check": {
+      "timestamp": "2026-11-09 01:00",
+      "n_other_stations": 21,
+      "city_median_pm25": 540.2,
+      "nearest_station": "Maidan Garhi",
+      "nearest_dist_km": 6.63,
+      "nearest_pm25": 413.2,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Maidan Garhi at 6.6 km read 413 \u00b5g/m\u00b3; city median 540 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   },
   {
     "date_str": "14 Oct",
     "full_date": "2026-10-14",
     "observed": 747,
-    "expected": 106,
-    "sigma": 11.3,
+    "expected": 75,
+    "sigma": 11.9,
     "is_severe": true,
     "flagged_stations": [
       "NSIT Dwarka"
     ],
-    "reason": "Very low wind speed (0.4 km/h) limiting horizontal dispersion; Shallow boundary layer (211 m) trapping pollutants near surface; October-November: post-harvest stubble burning season"
+    "reason": "Very low wind speed (0.4 km/h) limiting horizontal dispersion; Shallow boundary layer (211 m) trapping pollutants near surface; October-November: post-harvest stubble burning season",
+    "neighbor_check": {
+      "timestamp": "2026-10-14 23:00",
+      "n_other_stations": 47,
+      "city_median_pm25": 88.0,
+      "nearest_station": "Uttam Nagar",
+      "nearest_dist_km": 2.86,
+      "nearest_pm25": 36.4,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Uttam Nagar at 2.9 km read 36 \u00b5g/m\u00b3; city median 88 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
+  },
+  {
+    "date_str": "19 Jan",
+    "full_date": "2026-01-19",
+    "observed": 789,
+    "expected": 126,
+    "sigma": 11.7,
+    "is_severe": true,
+    "flagged_stations": [
+      "DTU"
+    ],
+    "reason": "Weak wind (7.0 km/h) reducing pollutant dispersion; Shallow boundary layer (86 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth",
+    "neighbor_check": {
+      "timestamp": "2026-01-19 00:00",
+      "n_other_stations": 27,
+      "city_median_pm25": 390.5,
+      "nearest_station": "Wazirpur",
+      "nearest_dist_km": 7.27,
+      "nearest_pm25": 610.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Wazirpur at 7.3 km read 610 \u00b5g/m\u00b3; city median 390 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
+  },
+  {
+    "date_str": "15 May",
+    "full_date": "2026-05-15",
+    "observed": 766,
+    "expected": 106,
+    "sigma": 11.7,
+    "is_severe": true,
+    "flagged_stations": [
+      "NSIT Dwarka"
+    ],
+    "reason": "Very low wind speed (1.5 km/h) limiting horizontal dispersion; Shallow boundary layer (178 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event",
+    "neighbor_check": {
+      "timestamp": "2026-05-15 23:00",
+      "n_other_stations": 37,
+      "city_median_pm25": 100.0,
+      "nearest_station": "Dwarka Sec 8",
+      "nearest_dist_km": 5.54,
+      "nearest_pm25": 80.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Dwarka Sec 8 at 5.5 km read 80 \u00b5g/m\u00b3; city median 100 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
+  },
+  {
+    "date_str": "18 Jan",
+    "full_date": "2026-01-18",
+    "observed": 781,
+    "expected": 129,
+    "sigma": 11.5,
+    "is_severe": true,
+    "flagged_stations": [
+      "DTU"
+    ],
+    "reason": "Weak wind (6.4 km/h) reducing pollutant dispersion; Shallow boundary layer (74 m) trapping pollutants near surface; High humidity (94%) promoting hygroscopic aerosol growth",
+    "neighbor_check": {
+      "timestamp": "2026-01-18 23:00",
+      "n_other_stations": 29,
+      "city_median_pm25": 372.0,
+      "nearest_station": "Rohini",
+      "nearest_dist_km": 1.9,
+      "nearest_pm25": 729.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Rohini at 1.9 km read 729 \u00b5g/m\u00b3; city median 372 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
+  },
+  {
+    "date_str": "08 Nov",
+    "full_date": "2026-11-08",
+    "observed": 873,
+    "expected": 223,
+    "sigma": 11.5,
+    "is_severe": true,
+    "flagged_stations": [
+      "NSUT Jaffarpur"
+    ],
+    "reason": "Weak wind (6.4 km/h) reducing pollutant dispersion; Shallow boundary layer (108 m) trapping pollutants near surface; October-November: post-harvest stubble burning season",
+    "neighbor_check": {
+      "timestamp": "2026-11-08 22:00",
+      "n_other_stations": 42,
+      "city_median_pm25": 385.5,
+      "nearest_station": "Najafgarh",
+      "nearest_dist_km": 2.6,
+      "nearest_pm25": 484.0,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (Najafgarh at 2.6 km read 484 \u00b5g/m\u00b3; city median 386 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   },
   {
     "date_str": "17 Jan",
     "full_date": "2026-01-17",
     "observed": 878,
-    "expected": 245,
-    "sigma": 11.1,
+    "expected": 235,
+    "sigma": 11.4,
     "is_severe": true,
     "flagged_stations": [
       "Mundka"
     ],
-    "reason": "Very low wind speed (0.0 km/h) limiting horizontal dispersion; Shallow boundary layer (77 m) trapping pollutants near surface; Winter season: frequent temperature inversions and fog"
-  },
-  {
-    "date_str": "30 May",
-    "full_date": "2026-05-30",
-    "observed": 705,
-    "expected": 74,
-    "sigma": 11.1,
-    "is_severe": true,
-    "flagged_stations": [
-      "NSIT Dwarka"
-    ],
-    "reason": "Weak wind (4.7 km/h) reducing pollutant dispersion; Shallow boundary layer (292 m) trapping pollutants near surface; Extreme deviation suggests unmodeled point-source emission event"
+    "reason": "Very low wind speed (0.0 km/h) limiting horizontal dispersion; Shallow boundary layer (77 m) trapping pollutants near surface; Winter season: frequent temperature inversions and fog",
+    "neighbor_check": {
+      "timestamp": "2026-01-17 20:00",
+      "n_other_stations": 27,
+      "city_median_pm25": 373.0,
+      "nearest_station": "NSIT Dwarka",
+      "nearest_dist_km": 8.14,
+      "nearest_pm25": 46.5,
+      "corroborated_nearby": false,
+      "verification_status": "Localized unverified spike (NSIT Dwarka at 8.1 km read 46 \u00b5g/m\u00b3; city median 373 \u00b5g/m\u00b3 \u2014 possible micro-plume or sensor drift)"
+    }
   }
 ]

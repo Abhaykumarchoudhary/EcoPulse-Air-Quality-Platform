@@ -69,7 +69,7 @@ def render_fused_map_view():
     aq = bundle["aq"]
     weather = bundle["weather"]
     stations = bundle["stations"]
-    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather)
+    active_grid = generate_live_grid(DEFAULT_GRID, aq["pm2_5"], aq["aod"], weather, stations=stations)
     prediction_frames = build_map_prediction_frames(active_grid, stations, aq, weather)
 
     filter_area = st.session_state.get("filter_area", "All Delhi-NCR")

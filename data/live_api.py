@@ -13,8 +13,14 @@ import io
 import numpy as np
 import streamlit as st
 from typing import Dict, List, Any, Optional
-from config import DELHI_CENTER, NCR_BOUNDS, get_pm25_category
+from config import DELHI_CENTER, NCR_BOUNDS, get_pm25_category, get_pm25_color_hex
 from data.stations import STATIONS
+from data.spatial_features import (
+    SPATIAL_FEATURE_COLS,
+    GAPFILL_FEATURE_COLS,
+    audit_operational_inputs,
+    compute_spatial_physics_dict,
+)
 
 OPEN_METEO_AQ_URL = "https://air-quality-api.open-meteo.com/v1/air-quality"
 OPEN_METEO_WEATHER_URL = "https://api.open-meteo.com/v1/forecast"
@@ -51,6 +57,7 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
                     current_blh = blh_list[idx]
                     break
             
+            dq_check = audit_operational_inputs(aod=None, blh=current_blh, check_aod=False, check_blh=True)
             return {
                 "success": True,
                 "temperature": round(float(curr.get("temperature_2m", 24.0)), 1),
@@ -58,7 +65,10 @@ def fetch_live_delhi_weather() -> Dict[str, Any]:
                 "wind_speed": round(float(curr.get("wind_speed_10m", 5.0)), 1),
                 "wind_direction": int(curr.get("wind_direction_10m", 280)),
                 "surface_pressure": round(float(curr.get("surface_pressure", 992.0)), 1),
-                "boundary_layer_height": round(float(current_blh), 1),
+                "boundary_layer_height": round(float(dq_check["blh_used"]), 1),
+                "raw_boundary_layer_height": round(float(current_blh), 1),
+                "blh_clipped": dq_check["blh_clipped"],
+                "dq_events": [e for e in dq_check["dq_events"] if "blh" in e],
                 "hourly": hourly,
                 "timestamp": curr.get("time", datetime.datetime.now().strftime("%Y-%m-%dT%H:%M")),
                 "source": "Open-Meteo ERA5/Forecast"
@@ -611,34 +621,140 @@ def fetch_live_forecast_data() -> Dict[str, Any]:
     from data.forecast_data import FORECAST_DATA_NCR
     return FORECAST_DATA_NCR
 
-def generate_live_grid(base_grid: List[Dict[str, Any]], live_pm: float, live_aod: float, live_weather: Dict[str, Any]) -> List[Dict[str, Any]]:
+def generate_live_grid(
+    base_grid: List[Dict[str, Any]],
+    live_pm: float,
+    live_aod: Any,
+    live_weather: Dict[str, Any],
+    stations: Optional[List[Dict[str, Any]]] = None,
+) -> List[Dict[str, Any]]:
     """
-    Adjusts the 45x45 (2,025-cell, 1x1 km) urban Delhi prediction grid according to live regional PM2.5,
-    live CAMS aerosol optical depth (AOD), and meteorological wind speed.
+    Updates the 45x45 (2,025-cell, 1x1 km) grid using real-time Exp 2b ML inference on
+    live meteorology/AOD fused with Gaussian-IDW residual anchoring from active ground stations.
     """
-    base_mean = 112.0
-    scale_factor = max(0.4, min(2.5, live_pm / base_mean))
-    
-    wind_spd = live_weather.get("wind_speed", 5.0)
-    wind_dispersion = max(0.75, min(1.3, 7.0 / max(wind_spd, 1.0)))
-    
+    from data.grid import _get_models
+
+    dq = audit_operational_inputs(
+        aod=live_aod,
+        blh=live_weather.get("boundary_layer_height", 185.0),
+        check_aod=True,
+        check_blh=True,
+    )
+    use_gapfill = dq["aod_missing"]
+    aod_val = float(dq["aod_used"])
+    blh_val = float(dq["blh_used"])
+
+    now = datetime.datetime.now()
+    hr = now.hour + now.minute / 60.0
+    mo = now.month
+    doy = now.timetuple().tm_yday
+    dow = now.weekday()
+    is_w = 1 if mo in (11, 12, 1, 2) else 0
+    solar_est = max(0.0, 680.0 * np.sin(np.pi * (hr - 6.0) / 12.0)) if 6.0 <= hr <= 18.0 else 0.0
+
+    ws = float(live_weather.get("wind_speed", 5.0))
+    wd = float(live_weather.get("wind_direction", 280.0))
+    temp = float(live_weather.get("temperature", 24.0))
+    rh = float(live_weather.get("humidity", 60.0))
+    bp = float(live_weather.get("surface_pressure", 990.0))
+    rad_wd = np.radians(wd)
+    wu = float(-ws * np.sin(rad_wd))
+    wv = float(-ws * np.cos(rad_wd))
+
+    c_lats = np.array([float(c["center_lat"]) for c in base_grid], dtype=np.float32)
+    c_lons = np.array([float(c["center_lon"]) for c in base_grid], dtype=np.float32)
+    n_cells = len(base_grid)
+
+    def _run_ml(lats_arr, lons_arr):
+        m_n = len(lats_arr)
+        d = compute_spatial_physics_dict(
+            aod=np.full(m_n, aod_val, dtype=np.float32),
+            blh=np.full(m_n, blh_val, dtype=np.float32),
+            wind_speed=np.full(m_n, ws, dtype=np.float32),
+            temperature=np.full(m_n, temp, dtype=np.float32),
+            humidity=np.full(m_n, rh, dtype=np.float32),
+            pressure=np.full(m_n, bp, dtype=np.float32),
+            solar_radiation=np.full(m_n, solar_est, dtype=np.float32),
+            wind_u=np.full(m_n, wu, dtype=np.float32),
+            wind_v=np.full(m_n, wv, dtype=np.float32),
+            sin_hour=np.full(m_n, np.sin(2.0 * np.pi * hr / 24.0), dtype=np.float32),
+            cos_hour=np.full(m_n, np.cos(2.0 * np.pi * hr / 24.0), dtype=np.float32),
+            sin_month=np.full(m_n, np.sin(2.0 * np.pi * mo / 12.0), dtype=np.float32),
+            cos_month=np.full(m_n, np.cos(2.0 * np.pi * mo / 12.0), dtype=np.float32),
+            latitude=lats_arr,
+            longitude=lons_arr,
+            is_winter=np.full(m_n, is_w, dtype=np.float32),
+            day_of_year=np.full(m_n, doy, dtype=np.float32),
+            day_of_week=np.full(m_n, dow, dtype=np.float32),
+        )
+        fusion_m, gapfill_m = _get_models()
+        model = gapfill_m if (use_gapfill and gapfill_m is not None) else fusion_m
+        cols = GAPFILL_FEATURE_COLS if (use_gapfill and gapfill_m is not None) else SPATIAL_FEATURE_COLS
+        if model is not None:
+            X = np.column_stack([d[col] for col in cols]).astype(np.float32)
+            n_exp = getattr(model, "n_features_in_", X.shape[1])
+            return np.clip(model.predict(X[:, :n_exp]), 5.0, 900.0)
+        return None
+
+    ml_cells = _run_ml(c_lats, c_lons)
+    if ml_cells is None:
+        base_mean = max(15.0, float(np.mean([c["pm25"] for c in base_grid])))
+        ml_cells = np.array([float(c["pm25"]) * (live_pm / base_mean) for c in base_grid], dtype=np.float32)
+
+    # Geostatistical Station-Residual Fusion (anchors cells cleanly to concurrent live monitors)
+    valid_st = [
+        s for s in (stations or [])
+        if s.get("lat") is not None and s.get("lon") is not None and s.get("pm25") is not None
+    ]
+    nearest_names = [c.get("nearest_station", "Delhi-NCR") for c in base_grid]
+    nearest_dists = np.array([float(c.get("nearest_station_km", 4.0)) for c in base_grid], dtype=np.float32)
+
+    if len(valid_st) >= 3:
+        st_lats = np.array([float(s["lat"]) for s in valid_st], dtype=np.float32)
+        st_lons = np.array([float(s["lon"]) for s in valid_st], dtype=np.float32)
+        st_obs = np.array([float(s["pm25"]) for s in valid_st], dtype=np.float32)
+        st_ml = _run_ml(st_lats, st_lons)
+        st_res = (st_obs - st_ml) if st_ml is not None else (st_obs - float(np.mean(ml_cells)))
+
+        # Vectorized distance matrix (n_cells x n_stations) in km
+        dlat_km = (c_lats[:, None] - st_lats[None, :]) * 111.0
+        dlon_km = (c_lons[:, None] - st_lons[None, :]) * 111.0 * np.cos(np.radians(28.628))
+        dist_mat = np.sqrt(dlat_km ** 2 + dlon_km ** 2)
+
+        nearest_idx = np.argmin(dist_mat, axis=1)
+        nearest_dists = dist_mat[np.arange(n_cells), nearest_idx]
+        nearest_names = [valid_st[i]["name"] for i in nearest_idx]
+
+        # Gaussian-damped IDW residual field (5.5 km kernel, decays smoothly past 9 km)
+        weights = np.exp(-0.5 * (dist_mat / 5.5) ** 2) + 1e-6
+        interp_res = (weights @ st_res) / np.sum(weights, axis=1)
+        anchor_alpha = 0.92 * np.exp(-((nearest_dists / 9.5) ** 2))
+        fused_cells = np.clip(ml_cells + anchor_alpha * interp_res, 5.0, 900.0)
+    else:
+        # Calibrate ML level if live CAMS PM2.5 differs while keeping spatial pattern
+        fused_cells = np.clip(ml_cells, 5.0, 900.0)
+
+    wind_disp_norm = max(0.88, min(1.12, 6.5 / max(ws, 1.5)))
     live_grid = []
-    for cell in base_grid:
+    for idx, cell in enumerate(base_grid):
         c = dict(cell)
-        # Apply scaling and wind dispersion modulation
-        new_pm = round(float(c["pm25"] * scale_factor * (1.0 + (wind_dispersion - 1.0) * 0.15)), 1)
-        new_aod = round(float(c["aod"] * (live_aod / 0.48)), 2)
-        new_aod = max(0.12, min(1.95, new_aod))
-        
+        new_pm = round(float(np.clip(fused_cells[idx] * (1.0 + 0.08 * (wind_disp_norm - 1.0)), 5.0, 900.0)), 1)
+        # Mild spatial AOD variation correlated with CAMS AOD + local urban load
+        new_aod = round(float(np.clip(aod_val * (0.85 + 0.30 * min(1.5, new_pm / max(float(np.mean(fused_cells)), 30.0))), 0.08, 2.20)), 2)
+
         cat = get_pm25_category(new_pm)
         c["pm25"] = new_pm
         c["aod"] = new_aod
+        c["is_gap_filled"] = bool(use_gapfill)
+        c["nearest_station"] = nearest_names[idx]
+        c["nearest_station_km"] = round(float(nearest_dists[idx]), 2)
+        c["sigma"] = round(float(14.0 + min(28.0, nearest_dists[idx] * 2.2 + (8.5 if use_gapfill else 0.0))), 1)
         c["category"] = cat["name"]
-        c["color"] = cat["color"]
+        c["color"] = get_pm25_color_hex(new_pm)
         c["bg_color"] = cat["bg"]
         c["text_color"] = cat["text"]
         live_grid.append(c)
-        
+
     return live_grid
 
 

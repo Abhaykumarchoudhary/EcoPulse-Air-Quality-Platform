@@ -30,6 +30,13 @@ from data.model_metrics import (
     AOD_SOURCE,
     BLH_SOURCE,
     SHAP_METHOD,
+    SHAP_SCOPE,
+    TEMPORAL_SHIFT_AUDIT,
+    KNOWN_VS_NEW_STATIONS,
+    VALIDATION_2025,
+    LOSO_COMPARISON,
+    GRID_PROXIMITY,
+    RESIDUAL_MEAN,
     N_SAMPLES,
     N_TRAIN,
     N_TEST,
@@ -78,6 +85,34 @@ def render_model_perf_view():
 
     st.markdown("</div>", unsafe_allow_html=True)
 
+    if TEMPORAL_SHIFT_AUDIT:
+        tr_pm = TEMPORAL_SHIFT_AUDIT.get("train_pm25_mean", 104.37)
+        te_pm = TEMPORAL_SHIFT_AUDIT.get("test_pm25_mean", 81.24)
+        pm_shift = TEMPORAL_SHIFT_AUDIT.get("pm25_shift", -23.14)
+        tr_blh = TEMPORAL_SHIFT_AUDIT.get("train_blh_mean", 529.3)
+        te_blh = TEMPORAL_SHIFT_AUDIT.get("test_blh_mean", 582.1)
+        kn = KNOWN_VS_NEW_STATIONS.get("known_32", {})
+        nw = KNOWN_VS_NEW_STATIONS.get("new_19", {})
+        all51 = KNOWN_VS_NEW_STATIONS.get("all_51", {})
+        best_r2_disp = all51.get("r2", 0.299)
+        kn_html = ""
+        if kn and nw:
+            kn_html = (
+                f"<div style='margin-top:6px; padding-top:6px; border-top:1px solid #cbd5e1; display:flex; gap:14px; flex-wrap:wrap;'>"
+                f"<span><strong>32 Known Stations (n={kn.get('n',0):,}):</strong> R²=<strong>{kn.get('r2',0):.3f}</strong> · MAE={kn.get('mae',0):.1f} · Bias={kn.get('mean_bias',0):+.2f}</span>"
+                f"<span><strong>19 New 2026 Stations (n={nw.get('n',0):,}):</strong> R²=<strong>{nw.get('r2',0):.3f}</strong> · MAE={nw.get('mae',0):.1f} · Bias={nw.get('mean_bias',0):+.2f}</span>"
+                f"</div>"
+            )
+        st.markdown(f"""
+        <div style="background: #f8fafc; border-left: 3px solid #64748b; border-radius: 6px; padding: 10px 14px; margin: -10px 0 18px; font-size: 11.5px; color: #334155;">
+            <strong>📉 Exp 2b Temporal Holdout (R² = {best_r2_disp:.3f}, Bias = {RESIDUAL_MEAN:+.2f} µg/m³):</strong>
+            Coarse ~40 km CAMS reanalysis AOD misses micro-scale gradients (AOD-only R² = 0.00), and 2026 saw both a regime shift across common stations
+            (<strong>{te_pm:.1f}</strong> vs <strong>{tr_pm:.1f} µg/m³</strong>, shift <strong>{pm_shift:+.1f}</strong>; BLH {te_blh:.0f} m vs {tr_blh:.0f} m)
+            and <strong>19 newly introduced outer stations</strong> (mean 68.8 µg/m³, 18.1% of 2026 rows).
+            {kn_html}
+        </div>
+        """, unsafe_allow_html=True)
+
     # ── Middle Row: 3 Diagnostic Charts ──
     col1, col2, col3 = st.columns(3)
 
@@ -101,15 +136,18 @@ def render_model_perf_view():
         st.plotly_chart(scatter_fig, use_container_width=True, config={"displayModeBar": False})
 
     with col2:
-        st.markdown("""
+        loso_r2_disp = LOSO_COMPARISON.get("exp2b_xgb_25_r2", 0.703)
+        loso_mae_disp = LOSO_COMPARISON.get("exp2b_xgb_25_mae", 34.1)
+        loso_base_r2 = LOSO_COMPARISON.get("baseline_xgb_16_r2", 0.620)
+        st.markdown(f"""
         <div class="content-box-card" style="margin-bottom: 8px; padding-bottom: 4px;">
             <div class="card-header-row" style="margin-bottom: 4px;">
                 <div class="card-title-text" style="font-size: 14px;">
-                    Per-station spatial error (LOSO) <span class="help-circle-btn" title="10 held-out Delhi benchmark stations evaluated against models trained on the remaining 50 stations (spatial transferability, separate from temporal holdout).">?</span>
+                    Per-station spatial error (LOSO) <span class="help-circle-btn" title="10 held-out Delhi benchmark stations evaluated apples-to-apples with Exp 2b XGBoost (mean R² = {loso_r2_disp:.3f}, MAE = {loso_mae_disp:.1f} vs Baseline XGB16 {loso_base_r2:.3f}).">?</span>
                 </div>
             </div>
             <div style="font-size: 11px; color: #64748b;">
-                10 held-out stations (spatial GroupKFold) · worst in amber<br>&nbsp;
+                Exp 2b mean R²={loso_r2_disp:.3f}, MAE={loso_mae_disp:.1f} (vs BaseXGB16 {loso_base_r2:.3f}) · worst in amber
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -125,7 +163,7 @@ def render_model_perf_view():
                 </div>
             </div>
             <div style="font-size: 11px; color: #64748b;">
-                Method: {SHAP_METHOD} · AOD bar teal, others slate grey
+                Exploratory ({SHAP_SCOPE}) · AOD teal, others slate
             </div>
         </div>
         """, unsafe_allow_html=True)
@@ -166,6 +204,7 @@ def render_model_perf_view():
 
     unc_cal = unc.get("n_cal", 5000)
     unc_eval = unc.get("n_eval", 20000)
+    sev_cov = next((b["coverage"] for b in strat_bands if "Severe" in b.get("stratum", "")), 0.724)
     st.markdown(f"""
         <div class="content-box-card" style="margin-top: 14px; padding: 16px;">
             <div class="card-title-text" style="margin-bottom: 10px;">
@@ -187,41 +226,49 @@ def render_model_perf_view():
             </div>
             <div style="font-size: 11px; color: #64748b;">
                 Non-overlapping 2026 splits: Calibration (n={unc_cal:,}) &amp; Evaluation (n={unc_eval:,}; mutually exclusive) · {unc_method}
+                <br><span style="color: #92400e;"><strong>Limitation:</strong> Marginal 90% coverage relies on a wide average interval ({unc_width:.1f} µg/m³) and under-covers severe spikes (&gt;250 µg/m³: {sev_cov:.1%}).</span>
             </div>
             {strat_rows_html}
         </div>
         """, unsafe_allow_html=True)
 
-    # ── Hourly Forecast Accuracy Table ──
+    # ── Hourly Forecast Accuracy Table (vs Persistence Baseline) ──
     with col_fc:
         fc_header = """<div class="content-box-card" style="margin-top: 14px; padding: 16px;">
-<div class="card-title-text" style="margin-bottom: 10px;">Hourly forecast accuracy <span class="help-circle-btn" title="How well the model predicts PM2.5 at different future time horizons.">?</span></div>
-<div style="font-size: 11px; font-weight: 700; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr;">
-<span>Horizon</span><span style="text-align:right;">R²</span><span style="text-align:right;">RMSE</span><span style="text-align:right;">MAE</span><span style="text-align:right;">±σ</span>
+<div class="card-title-text" style="margin-bottom: 10px;">Hourly forecast accuracy vs persistence <span class="help-circle-btn" title="Evaluated ML residual-delta models compared directly against naive persistence PM2.5(t+h) = PM2.5(t) on chronological 2026 data.">?</span></div>
+<div style="font-size: 10.5px; font-weight: 700; color: #64748b; border-bottom: 1px solid #e2e8f0; padding-bottom: 6px; margin-bottom: 6px; display: grid; grid-template-columns: 0.9fr 0.9fr 1fr 0.9fr 0.9fr 1.3fr;">
+<span>Horizon</span><span style="text-align:right;">ML R²</span><span style="text-align:right;">Persist R²</span><span style="text-align:right;">RMSE</span><span style="text-align:right;">MAE</span><span style="text-align:right;">Skill Gain</span>
 </div>"""
         st.markdown(fc_header, unsafe_allow_html=True)
 
         for horizon, metrics in sorted(FORECAST_HORIZONS.items(), key=lambda x: int(x[0].replace("+", "").replace("h", ""))):
             r2_val = metrics.get("r2", 0)
-            # Color gradient: green for high R², orange for lower
-            if r2_val >= 0.90:
+            p_r2 = metrics.get("persist_r2")
+            r2_gain = metrics.get("skill_r2_gain")
+            mae_pct = metrics.get("skill_mae_pct")
+            # Color gradient: green for high R², amber/red for lower
+            if r2_val >= 0.85:
                 r2_color = "#15803d"
-            elif r2_val >= 0.80:
+            elif r2_val >= 0.65:
                 r2_color = "#a16207"
             else:
                 r2_color = "#dc2626"
 
-            row_html = f"""<div style="padding: 5px 0; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 1fr 1fr 1fr 1fr 1fr; font-size: 12.5px; color: #334155;">
+            p_str = f"{p_r2:.3f}" if p_r2 is not None else "—"
+            gain_str = f"+{r2_gain:.2f} R² ({mae_pct:+.0f}% MAE)" if (r2_gain is not None and mae_pct is not None) else f"±{metrics.get('avg_uncertainty', 0):.0f}"
+
+            row_html = f"""<div style="padding: 5px 0; border-bottom: 1px solid #f1f5f9; display: grid; grid-template-columns: 0.9fr 0.9fr 1fr 0.9fr 0.9fr 1.3fr; font-size: 12px; color: #334155;">
 <span style="font-weight: 600;">{horizon}</span>
-<span style="text-align:right; color: {r2_color}; font-weight: 600;">{metrics.get('r2', 0):.2f}</span>
+<span style="text-align:right; color: {r2_color}; font-weight: 700;">{r2_val:.3f}</span>
+<span style="text-align:right; color: #64748b;">{p_str}</span>
 <span style="text-align:right;">{metrics.get('rmse', 0):.1f}</span>
 <span style="text-align:right;">{metrics.get('mae', 0):.1f}</span>
-<span style="text-align:right; color: #64748b;">±{metrics.get('avg_uncertainty', 0):.0f}</span>
+<span style="text-align:right; color: #0f766e; font-weight: 600;">{gain_str}</span>
 </div>"""
             st.markdown(row_html, unsafe_allow_html=True)
 
         st.markdown(f"""<div style="font-size: 11px; color: #64748b; margin-top: 8px;">
-Evaluated ML models (+1h..+24h): {FORECAST_METHOD} · Extended map steps (+36h..+72h) are experimental CAMS+ERA5 NWP blends.</div></div>""", unsafe_allow_html=True)
+Evaluated ML models (+1h..+24h) beat naive persistence across all horizons — largest gain at +3h..+12h (+0.15 to +0.48 R²) where persistence fails diurnal shifts. +36h..+72h remain experimental NWP blends.</div></div>""", unsafe_allow_html=True)
 
     # ── Bottom Gap-Fill Alert Banner ──
     st.markdown("""
